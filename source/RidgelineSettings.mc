@@ -46,6 +46,8 @@ function ridgelineSetProperty(key as String, value as Properties.ValueType) as V
     Application.getApp().onSettingsChanged();
 }
 
+// The one reader for settings, shared by the view and this menu so both
+// always agree on the value in effect (issue #64).
 function ridgelineGetProperty(key as String,
         fallback as Properties.ValueType) as Properties.ValueType {
     var value = null as Properties.ValueType or Null;
@@ -54,7 +56,44 @@ function ridgelineGetProperty(key as String,
     } catch (e) {
         value = null;
     }
-    return (value == null) ? fallback : value;
+    return ridgelineCoerceSetting(value, fallback);
+}
+
+// Properties can arrive as the wrong type, and a non-Number accent
+// crashes setColor and the lap-colour compare.
+function ridgelineCoerceSetting(value as Properties.ValueType or Null,
+        fallback as Properties.ValueType) as Properties.ValueType {
+    if (fallback instanceof Lang.Boolean) {
+        return (value instanceof Lang.Boolean) ? value : fallback;
+    }
+    if (fallback instanceof Lang.Number) {
+        if (value instanceof Lang.Number) {
+            return value;
+        }
+        if (value instanceof Lang.Long || value instanceof Lang.Float ||
+            value instanceof Lang.Double) {
+            return (value as Long or Float or Double).toNumber();
+        }
+        return fallback;
+    }
+    if (value == null) {
+        return fallback;
+    }
+    return value;
+}
+
+// The goal-ring source in effect: an unknown id falls back to steps.
+function ridgelineRingSource() as Lang.Number {
+    var source = ridgelineGetProperty("RingSource", RidgelineRing.STEPS);
+    return RidgelineRing.isValidSource(source)
+        ? (source as Lang.Number) : RidgelineRing.STEPS;
+}
+
+// The metric column i shows: an unknown id keeps that column's default.
+function ridgelineColumnMetric(i as Lang.Number) as Lang.Number {
+    var fallback = RidgelineMetrics.COLUMN_DEFAULTS[i] as Lang.Number;
+    var id = ridgelineGetProperty(RidgelineMetrics.COLUMN_KEYS[i], fallback);
+    return RidgelineMetrics.isValid(id) ? (id as Lang.Number) : fallback;
 }
 
 // Name for a value from parallel names/values lists, or null if absent.
@@ -86,7 +125,7 @@ class RidgelineSettingsMenu extends WatchUi.Menu2 {
             Rez.Strings.ShowGoalRingTitle, null, :ring,
             true.equals(ridgelineGetProperty("ShowGoalRing", true)), null));
 
-        var source = ridgelineGetProperty("RingSource", RidgelineRing.STEPS);
+        var source = ridgelineRingSource();
         Menu2.addItem(new WatchUi.MenuItem(
             Rez.Strings.RingSourceTitle,
             ridgelineNameOf(RidgelineRingSources.names(), RidgelineRingSources.values(), source),
@@ -104,7 +143,7 @@ class RidgelineSettingsMenu extends WatchUi.Menu2 {
         var keys   = RidgelineMetrics.COLUMN_KEYS;
         var titles = RidgelineMetrics.columnTitles();
         for (var i = 0; i < keys.size(); i++) {
-            var current = ridgelineGetProperty(keys[i], RidgelineMetrics.COLUMN_DEFAULTS[i] as Number);
+            var current = ridgelineColumnMetric(i);
             Menu2.addItem(new WatchUi.MenuItem(titles[i],
                 ridgelineNameOf(RidgelineMetrics.names(), RidgelineMetrics.ids(), current),
                 keys[i], null));
@@ -134,10 +173,11 @@ class RidgelineSettingsDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :ringSource) {
             openPicker(item, "RingSource", Rez.Strings.RingSourceTitle,
                 RidgelineRingSources.names(), RidgelineRingSources.values(),
-                RidgelineRing.STEPS);
+                ridgelineRingSource());
         } else if (id == :accent) {
             openPicker(item, "AccentColor", Rez.Strings.AccentColorTitle,
-                RidgelineColors.names(), RidgelineColors.values(), 0xFF5500);
+                RidgelineColors.names(), RidgelineColors.values(),
+                ridgelineGetProperty("AccentColor", 0xFF5500));
         } else if (id instanceof Lang.String) {
             // A metric column: the item id is its property key.
             var keys = RidgelineMetrics.COLUMN_KEYS;
@@ -145,16 +185,16 @@ class RidgelineSettingsDelegate extends WatchUi.Menu2InputDelegate {
                 if (keys[i].equals(id)) {
                     openPicker(item, keys[i], RidgelineMetrics.columnTitles()[i],
                         RidgelineMetrics.names(), RidgelineMetrics.ids(),
-                        RidgelineMetrics.COLUMN_DEFAULTS[i] as Number);
+                        ridgelineColumnMetric(i));
                 }
             }
         }
     }
 
+    // current is the value in effect, so the picker opens focused on it.
     hidden function openPicker(item as MenuItem, key as String, title as ResourceId,
             names as Array<ResourceId>, values as Array<Number>,
-            fallback as Number) as Void {
-        var current = ridgelineGetProperty(key, fallback);
+            current as Object or Null) as Void {
         WatchUi.pushView(
             new RidgelinePickerMenu(title, names, values, current),
             new RidgelinePickerDelegate(key, mMenu, item, names, values),
