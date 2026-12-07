@@ -6,7 +6,7 @@ import Toybox.Test;
 
 (:test)
 function settingMissingUsesFallback(logger as Test.Logger) as Lang.Boolean {
-    return ridgelineCoerceSetting(null, 3) == 3 &&
+    return (ridgelineCoerceSetting(null, 3) as Lang.Number) == 3 &&
         true.equals(ridgelineCoerceSetting(null, true));
 }
 
