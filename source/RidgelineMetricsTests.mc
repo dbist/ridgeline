@@ -50,6 +50,34 @@ function sunCacheStaleWhenClockModeChanges(logger as Test.Logger) as Lang.Boolea
     return !RidgelineMetrics.sunCacheValid(1010, 1000, 2000, true, false);
 }
 
+(:test)
+function compactBelowTenThousandUnchanged(logger as Test.Logger) as Lang.Boolean {
+    return RidgelineMetrics.compact("9999").equals("9999");
+}
+
+(:test)
+function compactOneDecimalBelow99950(logger as Test.Logger) as Lang.Boolean {
+    return RidgelineMetrics.compact("10000").equals("10.0k") &&
+        RidgelineMetrics.compact("12345").equals("12.3k") &&
+        RidgelineMetrics.compact("99949").equals("99.9k");
+}
+
+// 99950..99999 would round to "100.0k" (six characters); use "100k".
+(:test)
+function compactIntegerFrom99950(logger as Test.Logger) as Lang.Boolean {
+    return RidgelineMetrics.compact("99950").equals("100k") &&
+        RidgelineMetrics.compact("99999").equals("100k") &&
+        RidgelineMetrics.compact("100000").equals("100k") &&
+        RidgelineMetrics.compact("123456").equals("123k");
+}
+
+(:test)
+function compactLeavesNonNumericAlone(logger as Test.Logger) as Lang.Boolean {
+    return RidgelineMetrics.compact("--").equals("--") &&
+        RidgelineMetrics.compact("12:30").equals("12:30") &&
+        RidgelineMetrics.compact("").equals("");
+}
+
 // The lookup for tomorrow's sunrise lands inside tomorrow whether today is
 // 23, 24 or 25 hours long (issue #65), so after sunset on the day DST ends
 // the face shows tomorrow's sunrise rather than today's.

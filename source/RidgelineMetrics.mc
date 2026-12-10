@@ -116,6 +116,9 @@ module RidgelineMetrics {
         if (n >= 100000) {
             return (n / 1000).format("%d") + "k";   // "123k", not "123.5k"
         }
+        if (n >= 99950) {
+            return "100k";   // "%.1f" would round these up to "100.0k"
+        }
         return (n / 1000.0).format("%.1f") + "k";
     }
 
@@ -131,8 +134,9 @@ module RidgelineMetrics {
         }
         if (id == BATTERY) {
             var battery = stats.battery;
-            return [battery.format("%d") + "%", "BATT",
-                    (battery <= 15) ? LOW_BATTERY : white];
+            var pct = battery.toNumber();
+            return [pct.format("%d") + "%", "BATT",
+                    (pct <= 15) ? LOW_BATTERY : white];
         }
         if (id == BODY_BATTERY) {
             var now = Time.now().value();
@@ -144,6 +148,9 @@ module RidgelineMetrics {
         }
         if (id == STRESS) {
             var stress = (info has :stressScore) ? info.stressScore : null;
+            if (stress != null && (stress < 0 || stress > 100)) {
+                stress = null;   // out-of-range sentinel: use the history fallback
+            }
             if (stress == null) {
                 var now = Time.now().value();
                 if (!isFresh(now, stressHistAt)) {
