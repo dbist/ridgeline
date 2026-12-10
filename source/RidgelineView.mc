@@ -108,7 +108,7 @@ class RidgelineView extends WatchUi.WatchFace {
     }
 
     function loadSettings() as Void {
-        mAccent   = getSetting("AccentColor", 0xFF5500) as Number;
+        mAccent   = ridgelineAccentColor();
         mShowSecs = getSetting("ShowSeconds", true) as Boolean;
         mShowRing = getSetting("ShowGoalRing", true) as Boolean;
         mShowStatus = getSetting("ShowStatusIcons", true) as Boolean;
