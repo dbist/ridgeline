@@ -251,15 +251,42 @@ module RidgelineMetrics {
         var today = Time.today();
         var rise  = Weather.getSunrise(loc, today);
         var set   = Weather.getSunset(loc, today);
-        if (rise != null && now.lessThan(rise)) {
+        var pick  = nextSunEvent(now.value(),
+            (rise == null) ? null : rise.value(),
+            (set == null) ? null : set.value());
+        if (pick == SUN_RISE && rise != null) {
             return [clock(rise, is24Hour), "RISE", white, rise.value()];
         }
-        if (set != null && now.lessThan(set)) {
+        if (pick == SUN_SET && set != null) {
             return [clock(set, is24Hour), "SET", white, set.value()];
         }
         var tomorrow = new Time.Moment(tomorrowLookup(today.value()));
         rise = Weather.getSunrise(loc, tomorrow);
         return (rise == null) ? none : [clock(rise, is24Hour), "RISE", white, rise.value()];
+    }
+
+    // Which of today's events sunEventFetch shows (issue #76).
+    const SUN_TOMORROW = 0;  // neither is still ahead: tomorrow's sunrise
+    const SUN_RISE     = 1;
+    const SUN_SET      = 2;
+
+    // The earliest of today's sunrise and sunset (seconds, null if unknown)
+    // still strictly after now. Usually sunrise comes first, but at high
+    // latitudes or in unusual timezones today's sunset can fall after local
+    // midnight and before sunrise, and at 00:05 that sunset is nearer. A tie
+    // keeps sunrise.
+    function nextSunEvent(now as Lang.Number, rise as Number or Null,
+            set as Number or Null) as Lang.Number {
+        if (rise != null && rise > now) {
+            if (set != null && set > now && set < rise) {
+                return SUN_SET;
+            }
+            return SUN_RISE;
+        }
+        if (set != null && set > now) {
+            return SUN_SET;
+        }
+        return SUN_TOMORROW;
     }
 
     // A moment well inside tomorrow, in seconds: today's local midnight plus

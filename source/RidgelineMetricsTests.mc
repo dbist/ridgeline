@@ -67,3 +67,55 @@ function sunTomorrowLookupIsInsideTomorrow(logger as Test.Logger) as Lang.Boolea
     }
     return true;
 }
+
+// Which of today's events the face shows (issue #76). Times are seconds:
+// a normal day rises at 1000 and sets at 5000.
+(:test)
+function sunNextBeforeRiseIsRise(logger as Test.Logger) as Lang.Boolean {
+    return RidgelineMetrics.nextSunEvent(500, 1000, 5000) ==
+        RidgelineMetrics.SUN_RISE;
+}
+
+(:test)
+function sunNextBetweenIsSet(logger as Test.Logger) as Lang.Boolean {
+    return RidgelineMetrics.nextSunEvent(3000, 1000, 5000) ==
+            RidgelineMetrics.SUN_SET &&
+        // At sunrise itself it has passed: strictly after now.
+        RidgelineMetrics.nextSunEvent(1000, 1000, 5000) ==
+            RidgelineMetrics.SUN_SET;
+}
+
+(:test)
+function sunNextAfterSetIsTomorrow(logger as Test.Logger) as Lang.Boolean {
+    return RidgelineMetrics.nextSunEvent(6000, 1000, 5000) ==
+            RidgelineMetrics.SUN_TOMORROW &&
+        RidgelineMetrics.nextSunEvent(5000, 1000, 5000) ==
+            RidgelineMetrics.SUN_TOMORROW;
+}
+
+// Today's sunset falls after midnight, before today's sunrise: just after
+// midnight the sunset is nearer, then the sunrise, then tomorrow's.
+(:test)
+function sunNextSetBeforeRise(logger as Test.Logger) as Lang.Boolean {
+    return RidgelineMetrics.nextSunEvent(300, 1800, 1000) ==
+            RidgelineMetrics.SUN_SET &&
+        RidgelineMetrics.nextSunEvent(1200, 1800, 1000) ==
+            RidgelineMetrics.SUN_RISE &&
+        RidgelineMetrics.nextSunEvent(2000, 1800, 1000) ==
+            RidgelineMetrics.SUN_TOMORROW;
+}
+
+// An unknown event is skipped; with neither known, tomorrow's sunrise.
+(:test)
+function sunNextWithMissingEvent(logger as Test.Logger) as Lang.Boolean {
+    return RidgelineMetrics.nextSunEvent(500, null, 5000) ==
+            RidgelineMetrics.SUN_SET &&
+        RidgelineMetrics.nextSunEvent(6000, null, 5000) ==
+            RidgelineMetrics.SUN_TOMORROW &&
+        RidgelineMetrics.nextSunEvent(500, 1000, null) ==
+            RidgelineMetrics.SUN_RISE &&
+        RidgelineMetrics.nextSunEvent(3000, 1000, null) ==
+            RidgelineMetrics.SUN_TOMORROW &&
+        RidgelineMetrics.nextSunEvent(500, null, null) ==
+            RidgelineMetrics.SUN_TOMORROW;
+}
