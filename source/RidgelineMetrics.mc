@@ -71,6 +71,8 @@ module RidgelineMetrics {
     const CACHE_SECS = 60;
     var hrHistory     as Number or Null  = null;  // heart-rate history fallback
     var hrHistoryAt   as Number or Null  = null;
+    var elevHistory   as Numeric or Null = null;  // elevation history fallback, metres
+    var elevHistoryAt as Number or Null  = null;
     var bodyBattery   as Numeric or Null = null;  // latest(:getBodyBatteryHistory)
     var bodyBatteryAt as Number or Null  = null;
     var stressHist    as Numeric or Null = null;  // latest(:getStressHistory)
@@ -295,15 +297,13 @@ module RidgelineMetrics {
         var activity = Activity.getActivityInfo();
         if (activity != null && activity.altitude != null) {
             metres = activity.altitude as Numeric or Null;
-        } else if ((Toybox has :SensorHistory) && (SensorHistory has :getElevationHistory)) {
-            try {
-                var iter = SensorHistory.getElevationHistory(
-                    { :period => 1, :order => SensorHistory.ORDER_NEWEST_FIRST });
-                var sample = (iter == null) ? null : iter.next();
-                metres = (sample == null) ? null : sample.data as Numeric or Null;
-            } catch (e) {
-                metres = null;
+        } else {
+            var now = Time.now().value();
+            if (!isFresh(now, elevHistoryAt)) {
+                elevHistory   = elevationHistory();
+                elevHistoryAt = now;
             }
+            metres = elevHistory;
         }
         if (metres == null) {
             return null;
@@ -312,6 +312,30 @@ module RidgelineMetrics {
             return metres * 3.28084;
         }
         return metres;
+    }
+
+    // Newest non-null elevation (metres) from the last few history samples,
+    // or null. The newest slot is often null outside a GPS activity.
+    function elevationHistory() as Numeric or Null {
+        if (!(Toybox has :SensorHistory) || !(SensorHistory has :getElevationHistory)) {
+            return null;
+        }
+        try {
+            var iter = SensorHistory.getElevationHistory(
+                { :period => 10, :order => SensorHistory.ORDER_NEWEST_FIRST });
+            if (iter == null) {
+                return null;
+            }
+            for (var sample = iter.next(); sample != null; sample = iter.next()) {
+                var d = sample.data;
+                if (d != null) {
+                    return d as Numeric;
+                }
+            }
+        } catch (e) {
+            // Elevation history unavailable on this device.
+        }
+        return null;
     }
 
     function fmt(value as Numeric or Null) as Lang.String {
