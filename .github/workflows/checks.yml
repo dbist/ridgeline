@@ -58,17 +58,21 @@ jobs:
           rc=0
           # grep -H -o emits "file:](target)" -- split on a tab, not the colon,
           # or the filename's own colon corrupts every target.
+          # A same-page "#anchor" link has no file to check; "file.md#anchor"
+          # is checked as file.md (issue #68). Anchors themselves are not.
           while IFS=$'\t' read -r f target; do
             [ -z "${f:-}" ] && continue
+            path=${target%%#*}
+            [ -z "$path" ] && continue
             dir=$(dirname "$f")
-            if [ ! -e "$dir/$target" ]; then
+            if [ ! -e "$dir/$path" ]; then
               echo "::error file=$f::broken relative link: $target"
               rc=1
             else
               echo "ok: $f -> $target"
             fi
           done < <(
-            grep -rHoE '\]\([^)#:]+\)' --include='*.md' . \
+            grep -rHoE '\]\([^):]+\)' --include='*.md' . \
               | sed -E 's/:\]\(/\t/; s/\)$//' || true
           )
           [ $rc -eq 0 ] && echo "all relative links resolve"

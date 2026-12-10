@@ -264,9 +264,18 @@ module RidgelineMetrics {
         if (set != null && now.lessThan(set)) {
             return [clock(set, is24Hour), "SET", white, set.value()];
         }
-        var tomorrow = today.add(new Time.Duration(Gregorian.SECONDS_PER_DAY));
+        var tomorrow = new Time.Moment(tomorrowLookup(today.value()));
         rise = Weather.getSunrise(loc, tomorrow);
         return (rise == null) ? none : [clock(rise, is24Hour), "RISE", white, rise.value()];
+    }
+
+    // A moment well inside tomorrow, in seconds: today's local midnight plus
+    // 36 hours. Plus one day is not enough: on the 25-hour day when DST ends
+    // it is still 23:00 today, and the "next" sunrise is today's (issue #65).
+    const TOMORROW_LOOKUP_SECS = 129600;
+
+    function tomorrowLookup(todayMidnight as Lang.Number) as Lang.Number {
+        return todayMidnight + TOMORROW_LOOKUP_SECS;
     }
 
     function location() as Position.Location or Null {

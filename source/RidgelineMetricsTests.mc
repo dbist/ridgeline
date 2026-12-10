@@ -76,4 +76,21 @@ function compactLeavesNonNumericAlone(logger as Test.Logger) as Lang.Boolean {
     return RidgelineMetrics.compact("--").equals("--") &&
         RidgelineMetrics.compact("12:30").equals("12:30") &&
         RidgelineMetrics.compact("").equals("");
+
+// The lookup for tomorrow's sunrise lands inside tomorrow whether today is
+// 23, 24 or 25 hours long (issue #65), so after sunset on the day DST ends
+// the face shows tomorrow's sunrise rather than today's.
+(:test)
+function sunTomorrowLookupIsInsideTomorrow(logger as Test.Logger) as Lang.Boolean {
+    var midnight = 1000000;
+    var lengths = [82800, 86400, 90000] as Lang.Array<Lang.Number>;
+    for (var i = 0; i < lengths.size(); i++) {
+        var tomorrowStart = midnight + lengths[i];
+        var t = RidgelineMetrics.tomorrowLookup(midnight);
+        // The shortest possible tomorrow is 23 hours.
+        if (t < tomorrowStart || t >= tomorrowStart + 82800) {
+            return false;
+        }
+    }
+    return true;
 }
