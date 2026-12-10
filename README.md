@@ -12,7 +12,7 @@ Verified on hardware: built with Connect IQ SDK 9.2.0, run in the Enduro 3
 simulator (above), side-loaded and applied on an Enduro 3.
 
 The step-goal ring is not visible in that capture because the simulator
-reports zero steps by default — at 0% `drawStepRing` draws only the dim
+reports zero steps by default — at 0% `drawRing` draws only the dim
 track, which sits 5px inside the bezel. `preview.svg` below shows the ring
 at 84%.
 
@@ -172,7 +172,7 @@ press START → *Customize*. Changes apply immediately.
   week, or battery. Each fills towards the goal set on the watch, or
   Garmin's default when none is set: 10,000 steps, 10 floors or 150
   intensity minutes a week. Battery fills towards 100%; a full battery is
-  a complete circle in the first lap colour.
+  a complete circle in the accent colour.
 - Status icons on/off: a red ✕ while the phone is disconnected, a barred
   ring for Do Not Disturb and a triangle while an alarm is set, shown in a
   centred row with the notification dot above the date. Off hides those
@@ -216,7 +216,7 @@ Enduro 3 via `dc.getFontHeight()`:
 | `FONT_TINY`            |     30 |
 | `FONT_XTINY`           |     22 |
 
-A consequence: `drawTime` prefers `FONT_NUMBER_THAI_HOT` but rejects it when it
+A consequence: `layoutMinute` prefers `FONT_NUMBER_THAI_HOT` but rejects it when it
 exceeds `h * 0.40` = 112px. At 129px it **always** exceeds that on the Enduro 3,
 so this device never uses it and always renders at `FONT_NUMBER_HOT`.
 
@@ -224,8 +224,9 @@ so this device never uses it and always renders at `FONT_NUMBER_HOT`.
 `cy - h*0.05`, the digits end at y=179.5 and the metric rows begin at y=189.4 —
 about 15px of clearance, narrower than `FONT_XTINY` at 22px. No font fits
 there. Seconds therefore render in the *lower right of the time block*, not
-beneath it, and `drawTime` returns `[rightEdgeX, centreY, fontHeight]` so the
-placement measures the text actually drawn rather than assuming a width.
+beneath it. `layoutMinute` measures the time text actually drawn and passes
+its right edge, centre line and font height to `secondsBox`, so the placement
+does not assume a width.
 
 **The bezel clips the corners of the lower rows.** The display is round, so
 usable width shrinks as you move away from centre. At the label row's baseline
@@ -250,7 +251,17 @@ compile the device binary.
 ## Files
 
 - `source/RidgelineView.mc` — all the drawing.
-- `source/RidgelineApp.mc` — entry point, settings reload.
+- `source/RidgelineApp.mc` — entry point, settings reload, touch-and-hold
+  to open a metric's widget.
+- `source/RidgelineMetrics.mc` — the metrics a column can show and how each
+  is read.
+- `source/RidgelineRing.mc` — goal-ring maths, kept free of drawing so it
+  can be unit tested.
+- `source/RidgelineSettings.mc` — the on-watch settings menu and the shared
+  settings reader.
+- `source/*Tests.mc` — `(:test)` cases; see CONTRIBUTING.md.
+- `scripts/check-resources.sh` — cross-checks resource ids, setting keys and
+  list values without the SDK.
 - `manifest.xml` — app id, target devices, permissions.
 - `resources/` — strings, settings, launcher icon.
 - `screenshot.png` — Enduro 3 simulator capture of the current layout.
@@ -272,9 +283,15 @@ stock-face battery life back.
 
 `checks.yml` runs on pushes to `main` (and by hand via *Run workflow*) and
 needs no credentials. It does not run on pull requests, to save Actions
-minutes, so a PR is checked once it merges. It covers XML and SVG
-well-formedness, a guard against key material or build output being
-committed, and relative-link validation across the Markdown.
+minutes, so a PR is checked once it merges. It covers:
+
+- XML and SVG well-formedness;
+- `scripts/check-resources.sh`: strings, properties, setting keys,
+  drawables and settings list values agree with the source;
+- a guard against key material or build output being committed;
+- relative-link validation across the Markdown;
+- that the application id is not the scaffold placeholder;
+- that `manifest.xml` declares exactly the products this README claims.
 
 There is deliberately **no automated device build**. The Connect IQ SDK ships
 no device definitions — they are a separate, authenticated download — so

@@ -118,6 +118,9 @@ module RidgelineMetrics {
         if (n >= 100000) {
             return (n / 1000).format("%d") + "k";   // "123k", not "123.5k"
         }
+        if (n >= 99950) {
+            return "100k";   // "%.1f" would round these up to "100.0k"
+        }
         return (n / 1000.0).format("%.1f") + "k";
     }
 
@@ -133,8 +136,9 @@ module RidgelineMetrics {
         }
         if (id == BATTERY) {
             var battery = stats.battery;
-            return [battery.format("%d") + "%", "BATT",
-                    (battery <= 15) ? LOW_BATTERY : white];
+            var pct = battery.toNumber();
+            return [pct.format("%d") + "%", "BATT",
+                    (pct <= 15) ? LOW_BATTERY : white];
         }
         if (id == BODY_BATTERY) {
             var now = Time.now().value();
@@ -146,6 +150,9 @@ module RidgelineMetrics {
         }
         if (id == STRESS) {
             var stress = (info has :stressScore) ? info.stressScore : null;
+            if (stress != null && (stress < 0 || stress > 100)) {
+                stress = null;   // out-of-range sentinel: use the history fallback
+            }
             if (stress == null) {
                 var now = Time.now().value();
                 if (!isFresh(now, stressHistAt)) {
@@ -259,9 +266,18 @@ module RidgelineMetrics {
         if (set != null && now.lessThan(set)) {
             return [clock(set, is24Hour), "SET", white, set.value()];
         }
-        var tomorrow = today.add(new Time.Duration(Gregorian.SECONDS_PER_DAY));
+        var tomorrow = new Time.Moment(tomorrowLookup(today.value()));
         rise = Weather.getSunrise(loc, tomorrow);
         return (rise == null) ? none : [clock(rise, is24Hour), "RISE", white, rise.value()];
+    }
+
+    // A moment well inside tomorrow, in seconds: today's local midnight plus
+    // 36 hours. Plus one day is not enough: on the 25-hour day when DST ends
+    // it is still 23:00 today, and the "next" sunrise is today's (issue #65).
+    const TOMORROW_LOOKUP_SECS = 129600;
+
+    function tomorrowLookup(todayMidnight as Lang.Number) as Lang.Number {
+        return todayMidnight + TOMORROW_LOOKUP_SECS;
     }
 
     function location() as Position.Location or Null {
