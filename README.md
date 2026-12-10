@@ -166,7 +166,8 @@ Editable on the watch: hold **UP/MENU** → *Watch Face* → **Ridgeline** →
 press START → *Customize*. Changes apply immediately.
 
 - Accent colour (orange / red / green / blue / yellow / white)
-- Seconds, kept on with the wrist down (off saves battery)
+- Seconds, kept on with the wrist down (off saves battery; see *Battery
+  note* for when they hide)
 - Goal ring on/off
 - Ring tracks: steps (default), floors climbed, intensity minutes for the
   week, or battery. Each fills towards the goal set on the watch, or
@@ -267,6 +268,12 @@ the last second shown stays until the next full redraw (within a minute), and
 from then on seconds hide while the wrist is down until the face is reloaded. This is the normal cost of any
 seconds-displaying face — turn seconds off in settings if you want the
 stock-face battery life back.
+
+Seconds also hide with the wrist down, for that minute, when the time is too
+wide for the seconds box to stay clear of the digits and inside the goal ring:
+clearing it every second would wipe part of the ring. On the Enduro 3 that is
+likely any four-digit time (10:00–12:59, or every time in 24-hour mode) while
+the ring is shown; with the wrist raised, or the ring off, they still show.
 
 ## Continuous integration
 

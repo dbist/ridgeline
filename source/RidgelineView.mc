@@ -117,6 +117,12 @@ class RidgelineView extends WatchUi.WatchFace {
         mRingSource = RidgelineRing.isValidSource(source)
             ? (source as Number) : RidgelineRing.STEPS;
 
+        // Whether the seconds box may be partially updated depends on the
+        // ring (secondsBox), so rebuild the layout on the next full redraw
+        // and stop partial updates until then.
+        mMinuteKey = -1;
+        mSecsBox = null;
+
         // Which metric each column shows; an unknown id keeps the default.
         var keys = RidgelineMetrics.COLUMN_KEYS;
         mColumns = [] as Array<Number>;
@@ -217,8 +223,9 @@ class RidgelineView extends WatchUi.WatchFace {
         if (mShowSecs) {
             var box = mSecsLayout as Lang.Array<Lang.Number or Lang.Boolean>;
             // With the wrist down, seconds only stay if onPartialUpdate can
-            // keep them current, and that needs a box clear of the digits:
-            // the partial update wipes the box before redrawing.
+            // keep them current, and that needs a box clear of the digits
+            // and, while it is shown, the goal ring: the partial update wipes
+            // the box before redrawing.
             var refreshable = canPartialUpdate() && (box[4] as Boolean);
             if (!mLowPower || refreshable) {
                 drawSeconds(dc, box, clock.sec);
@@ -420,10 +427,10 @@ class RidgelineView extends WatchUi.WatchFace {
     // the time instead.
     //
     // Returns RidgelineLayout.secondsBox: [x, top, width, height,
-    // clearOfDigits]. The width is that of the widest two-digit pair, so the
+    // partialSafe]. The width is that of the widest two-digit pair, so the
     // box is stable across the minute and big enough for onPartialUpdate to
-    // wipe any previous value. The box is kept inside the goal ring; it is
-    // clear of the digits unless a wide time pushed it back over them.
+    // wipe any previous value. partialSafe is false when a wide time pushed
+    // the box back over the digits or, with the ring shown, into the ring.
     hidden function secondsBox(dc as Dc, rightX as Numeric, baseY as Numeric,
             timeH as Number) as Array<Number or Boolean> {
         var font  = Graphics.FONT_TINY;
@@ -438,7 +445,7 @@ class RidgelineView extends WatchUi.WatchFace {
             mSecsW = widest + 1;
         }
         return RidgelineLayout.secondsBox(mW, mCy, rightX, baseY, timeH,
-            mSecsW as Lang.Number, mTinyH);
+            mSecsW as Lang.Number, mTinyH, mShowRing);
     }
 
     hidden function drawSeconds(dc as Dc, box as Lang.Array<Lang.Number or Lang.Boolean>,

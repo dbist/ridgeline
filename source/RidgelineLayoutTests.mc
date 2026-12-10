@@ -9,7 +9,7 @@ import Toybox.Test;
 
 // At the box's bottom edge (y 173, 33px below the centre) the ring's inner
 // chord less margin ends at 140 + sqrt(129^2 - 33^2) = 264.7, well inside the
-// old clamp of w - 8 = 272.
+// screen-edge clamp of w - 8 = 272.
 (:test)
 function layoutRingRightAtSecondsRow(logger as Test.Logger) as Lang.Boolean {
     var r = RidgelineLayout.ringRight(280, 140, 143, 173);
@@ -42,53 +42,83 @@ function layoutRingRightPastRingIsNull(logger as Test.Logger) as Lang.Boolean {
         && RidgelineLayout.ringRight(280, 140, 250, 268) != null;
 }
 
-// A three-digit time such as 2:38 (time text ~156px wide, right edge 218)
-// leaves the box where it always was: 6px past the digits, clear of them.
+// A three-digit time such as 2:38 (time text ~156px wide, right edge 218):
+// 6px past the digits and inside the ring, so safe for partial updates.
 (:test)
-function layoutSecondsNarrowTimeUnchanged(logger as Test.Logger) as Lang.Boolean {
-    var b = RidgelineLayout.secondsBox(280, 140, 218, 126.0, 107, 29, 30);
-    return b[0] == 224 && b[1] == 143 && b[2] == 29 && b[3] == 30 && b[4] == true;
+function layoutSecondsNarrowTime(logger as Test.Logger) as Lang.Boolean {
+    var b = RidgelineLayout.secondsBox(280, 140, 218, 126.0, 107, 29, 30, true);
+    return (b[0] as Lang.Number) == 224 && (b[1] as Lang.Number) == 143
+        && (b[2] as Lang.Number) == 29 && (b[3] as Lang.Number) == 30
+        && (b[4] as Lang.Boolean) == true;
 }
 
 // A four-digit time such as 10:08, 12:59 or any 24-hour time (~202px wide,
-// right edge 241). The old clamp to w - 8 put the box at columns 243..271,
-// whose right edge is in the ring's stroke (inner radius 132) on rows
-// 151..172; now it ends at 263, inside the chord at 264.7.
-// That is back over the digits, so the box is not clear of them and the
-// seconds are not partially updated.
+// right edge 241). The box stays where it always was, clamped to w - 8 at
+// columns 243..271, 2px past the digits. Its right edge is in the ring's
+// stroke (inner radius 132) on rows 151..172, so with the ring shown a
+// partial update would wipe the ring every second: not safe. With the ring
+// off there is nothing to wipe: safe, as before issue #70.
 (:test)
-function layoutSecondsWideTimeStaysInsideRing(logger as Test.Logger) as Lang.Boolean {
-    var b = RidgelineLayout.secondsBox(280, 140, 241, 126.0, 107, 29, 30);
-    return b[0] == 235 && b[1] == 143 && b[4] == false;
+function layoutSecondsWideTimeRingOnVsOff(logger as Test.Logger) as Lang.Boolean {
+    var on  = RidgelineLayout.secondsBox(280, 140, 241, 126.0, 107, 29, 30, true);
+    var off = RidgelineLayout.secondsBox(280, 140, 241, 126.0, 107, 29, 30, false);
+    return (on[0] as Lang.Number) == 243 && (on[1] as Lang.Number) == 143
+        && (on[4] as Lang.Boolean) == false
+        && (off[0] as Lang.Number) == 243 && (off[1] as Lang.Number) == 143
+        && (off[4] as Lang.Boolean) == true;
 }
 
-// For every right edge of the time text, the box ends inside the chord at its
-// bottom edge, and is only marked clear when it starts 2px past the digits.
+// With the ring shown the box ends at x + 29 - 1, inside the chord at 264.7,
+// up to a right edge of 229 for the time text.
 (:test)
-function layoutSecondsNeverReachesRing(logger as Test.Logger) as Lang.Boolean {
+function layoutSecondsRingThreshold(logger as Test.Logger) as Lang.Boolean {
+    var last  = RidgelineLayout.secondsBox(280, 140, 229, 126.0, 107, 29, 30, true);
+    var first = RidgelineLayout.secondsBox(280, 140, 230, 126.0, 107, 29, 30, true);
+    return (last[0] as Lang.Number) == 235 && (last[4] as Lang.Boolean) == true
+        && (first[0] as Lang.Number) == 236 && (first[4] as Lang.Boolean) == false;
+}
+
+// For every right edge of the time text: the box is placed as before issue
+// #70 (rightX + 6, at most w - 8 - width) whether or not the ring is shown,
+// and it is only safe when 2px past the digits and, with the ring shown,
+// inside the chord at its bottom edge.
+(:test)
+function layoutSecondsSafeNeverReachesRing(logger as Test.Logger) as Lang.Boolean {
     var limit = RidgelineLayout.ringRight(280, 140, 143, 173);
     if (limit == null) {
         return false;
     }
     for (var rightX = 140; rightX <= 270; rightX++) {
-        var b = RidgelineLayout.secondsBox(280, 140, rightX, 126.0, 107, 29, 30);
-        var x = b[0] as Lang.Number;
-        var clear = b[4] as Lang.Boolean;
-        if (x + 29 > (limit as Lang.Numeric)) {
-            logger.error("rightX " + rightX + ": box ends at " + (x + 29));
+        var on  = RidgelineLayout.secondsBox(280, 140, rightX, 126.0, 107, 29, 30, true);
+        var off = RidgelineLayout.secondsBox(280, 140, rightX, 126.0, 107, 29, 30, false);
+        var x = on[0] as Lang.Number;
+        var want = rightX + 6;
+        if (want > 280 - 8 - 29) {
+            want = 280 - 8 - 29;
+        }
+        if (x != want || (off[0] as Lang.Number) != want) {
+            logger.error("rightX " + rightX + ": box at " + x + ", want " + want);
             return false;
         }
-        if (clear != (x >= rightX + 2)) {
-            logger.error("rightX " + rightX + ": clearOfDigits is " + clear);
+        var clear = x >= rightX + 2;
+        var inside = x + 29 <= (limit as Lang.Numeric);
+        if ((on[4] as Lang.Boolean) != (clear && inside)) {
+            logger.error("rightX " + rightX + ": ring on, safe is " + on[4]);
+            return false;
+        }
+        if ((off[4] as Lang.Boolean) != clear) {
+            logger.error("rightX " + rightX + ": ring off, safe is " + off[4]);
             return false;
         }
     }
     return true;
 }
 
-// A box whose rows leave the ring has nowhere safe to go: never clear.
+// A box whose rows leave the ring has nowhere safe to go while the ring is
+// shown; with it off, only the digits matter.
 (:test)
-function layoutSecondsPastRingNotClear(logger as Test.Logger) as Lang.Boolean {
-    var b = RidgelineLayout.secondsBox(280, 140, 150, 240.0, 107, 29, 30);
-    return b[4] == false;
+function layoutSecondsPastRing(logger as Test.Logger) as Lang.Boolean {
+    var on  = RidgelineLayout.secondsBox(280, 140, 150, 240.0, 107, 29, 30, true);
+    var off = RidgelineLayout.secondsBox(280, 140, 150, 240.0, 107, 29, 30, false);
+    return (on[4] as Lang.Boolean) == false && (off[4] as Lang.Boolean) == true;
 }
