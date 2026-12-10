@@ -132,8 +132,9 @@ module RidgelineMetrics {
         }
         if (id == BATTERY) {
             var battery = stats.battery;
-            return [battery.format("%d") + "%", "BATT",
-                    (battery <= 15) ? LOW_BATTERY : white];
+            var pct = battery.toNumber();
+            return [pct.format("%d") + "%", "BATT",
+                    (pct <= 15) ? LOW_BATTERY : white];
         }
         if (id == BODY_BATTERY) {
             var now = Time.now().value();
