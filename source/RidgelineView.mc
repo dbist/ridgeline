@@ -419,13 +419,13 @@ class RidgelineView extends WatchUi.WatchFace {
     // FONT_XTINY. There is no font that fits there, so the seconds go beside
     // the time instead.
     //
-    // Returns [x, top, width, height, clearOfDigits]. The width is that of
-    // the widest two-digit pair, so the box is stable across the minute and
-    // big enough for onPartialUpdate to wipe any previous value. The box is
+    // Returns RidgelineLayout.secondsBox: [x, top, width, height,
+    // clearOfDigits]. The width is that of the widest two-digit pair, so the
+    // box is stable across the minute and big enough for onPartialUpdate to
+    // wipe any previous value. The box is kept inside the goal ring; it is
     // clear of the digits unless a wide time pushed it back over them.
     hidden function secondsBox(dc as Dc, rightX as Numeric, baseY as Numeric,
             timeH as Number) as Array<Number or Boolean> {
-        var w     = mW;
         var font  = Graphics.FONT_TINY;
         if (mSecsW == null) {
             // Measure whole pairs ("00".."99"), not twice one digit: integer
@@ -437,19 +437,8 @@ class RidgelineView extends WatchUi.WatchFace {
             }
             mSecsW = widest + 1;
         }
-        var secsW = mSecsW as Lang.Number;
-        var secsH = mTinyH;
-
-        // Bottom-align against the digits rather than centring on them.
-        var y = baseY + (timeH / 2) - (secsH / 2) - 6;
-
-        var x = rightX + 6;
-        if (x + secsW > w - 8) {
-            x = w - 8 - secsW;
-        }
-
-        return [ x.toNumber(), (y - (secsH / 2)).toNumber(), secsW, secsH,
-                 x >= rightX + 2 ] as Array<Number or Boolean>;
+        return RidgelineLayout.secondsBox(mW, mCy, rightX, baseY, timeH,
+            mSecsW as Lang.Number, mTinyH);
     }
 
     hidden function drawSeconds(dc as Dc, box as Lang.Array<Lang.Number or Lang.Boolean>,

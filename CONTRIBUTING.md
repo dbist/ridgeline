@@ -16,8 +16,8 @@ device whose files are missing.
 
 ## Running the unit tests
 
-The step-ring maths has `(:test)` cases in `source/RidgelineRingTests.mc`.
-They run in the simulator, not in CI. With `SDK` set as in the README's
+The step-ring maths has `(:test)` cases in `source/RidgelineRingTests.mc`,
+and the seconds placement in `source/RidgelineLayoutTests.mc`. They run in the simulator, not in CI. With `SDK` set as in the README's
 *Build* section:
 
     "$SDK/bin/connectiq" &                    # start the simulator
