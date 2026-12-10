@@ -21,3 +21,16 @@ function settingFloatBecomesNumber(logger as Test.Logger) as Lang.Boolean {
     var v = ridgelineCoerceSetting(7.9, 5);
     return (v instanceof Lang.Number) && (v as Lang.Number) == 7;
 }
+
+(:test)
+function accentListedColorIsKept(logger as Test.Logger) as Lang.Boolean {
+    return ridgelineAccentOrDefault(0x00AAFF) == 0x00AAFF &&
+        ridgelineAccentOrDefault(0xFFFFFF) == 0xFFFFFF;
+}
+
+(:test)
+function accentUnknownColorFallsBack(logger as Test.Logger) as Lang.Boolean {
+    return ridgelineAccentOrDefault(0x000000) == 0xFF5500 &&
+        ridgelineAccentOrDefault(null) == 0xFF5500 &&
+        ridgelineAccentOrDefault("red") == 0xFF5500;
+}

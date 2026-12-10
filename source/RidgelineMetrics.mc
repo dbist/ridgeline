@@ -71,6 +71,8 @@ module RidgelineMetrics {
     const CACHE_SECS = 60;
     var hrHistory     as Number or Null  = null;  // heart-rate history fallback
     var hrHistoryAt   as Number or Null  = null;
+    var elevHistory   as Numeric or Null = null;  // elevation history fallback, metres
+    var elevHistoryAt as Number or Null  = null;
     var bodyBattery   as Numeric or Null = null;  // latest(:getBodyBatteryHistory)
     var bodyBatteryAt as Number or Null  = null;
     var stressHist    as Numeric or Null = null;  // latest(:getStressHistory)
@@ -116,6 +118,9 @@ module RidgelineMetrics {
         if (n >= 100000) {
             return (n / 1000).format("%d") + "k";   // "123k", not "123.5k"
         }
+        if (n >= 99950) {
+            return "100k";   // "%.1f" would round these up to "100.0k"
+        }
         return (n / 1000.0).format("%.1f") + "k";
     }
 
@@ -131,8 +136,9 @@ module RidgelineMetrics {
         }
         if (id == BATTERY) {
             var battery = stats.battery;
-            return [battery.format("%d") + "%", "BATT",
-                    (battery <= 15) ? LOW_BATTERY : white];
+            var pct = battery.toNumber();
+            return [pct.format("%d") + "%", "BATT",
+                    (pct <= 15) ? LOW_BATTERY : white];
         }
         if (id == BODY_BATTERY) {
             var now = Time.now().value();
@@ -144,6 +150,9 @@ module RidgelineMetrics {
         }
         if (id == STRESS) {
             var stress = (info has :stressScore) ? info.stressScore : null;
+            if (stress != null && (stress < 0 || stress > 100)) {
+                stress = null;   // out-of-range sentinel: use the history fallback
+            }
             if (stress == null) {
                 var now = Time.now().value();
                 if (!isFresh(now, stressHistAt)) {
@@ -344,15 +353,13 @@ module RidgelineMetrics {
         var activity = Activity.getActivityInfo();
         if (activity != null && activity.altitude != null) {
             metres = activity.altitude as Numeric or Null;
-        } else if ((Toybox has :SensorHistory) && (SensorHistory has :getElevationHistory)) {
-            try {
-                var iter = SensorHistory.getElevationHistory(
-                    { :period => 1, :order => SensorHistory.ORDER_NEWEST_FIRST });
-                var sample = (iter == null) ? null : iter.next();
-                metres = (sample == null) ? null : sample.data as Numeric or Null;
-            } catch (e) {
-                metres = null;
+        } else {
+            var now = Time.now().value();
+            if (!isFresh(now, elevHistoryAt)) {
+                elevHistory   = elevationHistory();
+                elevHistoryAt = now;
             }
+            metres = elevHistory;
         }
         if (metres == null) {
             return null;
@@ -361,6 +368,30 @@ module RidgelineMetrics {
             return metres * 3.28084;
         }
         return metres;
+    }
+
+    // Newest non-null elevation (metres) from the last few history samples,
+    // or null. The newest slot is often null outside a GPS activity.
+    function elevationHistory() as Numeric or Null {
+        if (!(Toybox has :SensorHistory) || !(SensorHistory has :getElevationHistory)) {
+            return null;
+        }
+        try {
+            var iter = SensorHistory.getElevationHistory(
+                { :period => 10, :order => SensorHistory.ORDER_NEWEST_FIRST });
+            if (iter == null) {
+                return null;
+            }
+            for (var sample = iter.next(); sample != null; sample = iter.next()) {
+                var d = sample.data;
+                if (d != null) {
+                    return d as Numeric;
+                }
+            }
+        } catch (e) {
+            // Elevation history unavailable on this device.
+        }
+        return null;
     }
 
     function fmt(value as Numeric or Null) as Lang.String {
@@ -384,15 +415,22 @@ module RidgelineMetrics {
         return hrHistory;
     }
 
+    // A heart-rate history sample value if it is a real reading, else null.
+    function validHeartRate(hr as Number or Null) as Number or Null {
+        return (hr != null && hr != ActivityMonitor.INVALID_HR_SAMPLE) ? hr : null;
+    }
+
+    // Newest valid heart rate from the last few history samples: the newest
+    // slot alone is often INVALID_HR_SAMPLE.
     function heartRateHistory() as Number or Null {
         try {
-            var history = ActivityMonitor.getHeartRateHistory(1, true);
+            var history = ActivityMonitor.getHeartRateHistory(5, true);
             if (history != null) {
-                var sample = history.next();
-                if (sample != null &&
-                    sample.heartRate != null &&
-                    sample.heartRate != ActivityMonitor.INVALID_HR_SAMPLE) {
-                    return sample.heartRate;
+                for (var sample = history.next(); sample != null; sample = history.next()) {
+                    var hr = validHeartRate(sample.heartRate);
+                    if (hr != null) {
+                        return hr;
+                    }
                 }
             }
         } catch (e) {
