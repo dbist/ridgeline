@@ -243,7 +243,13 @@ module RidgelineMetrics {
         return sunCache as Lang.Array;
     }
 
-    // [text, label, colour, event time in seconds or null].
+    // Which of a day's events to show (issue #76).
+    const SUN_NONE = 0;  // neither is known and still ahead
+    const SUN_RISE = 1;
+    const SUN_SET  = 2;
+
+    // [text, label, colour, event time in seconds or null]. Today's next
+    // event, else tomorrow's (sunset can come first there too), else "--".
     function sunEventFetch(is24Hour as Lang.Boolean) as Lang.Array {
         var white = Graphics.COLOR_WHITE;
         var none  = ["--", "RISE", white, null];
@@ -258,17 +264,51 @@ module RidgelineMetrics {
 
         var now   = Time.now();
         var today = Time.today();
-        var rise  = Weather.getSunrise(loc, today);
-        var set   = Weather.getSunset(loc, today);
-        if (rise != null && now.lessThan(rise)) {
-            return [clock(rise, is24Hour), "RISE", white, rise.value()];
-        }
-        if (set != null && now.lessThan(set)) {
-            return [clock(set, is24Hour), "SET", white, set.value()];
+        var e = sunEventOn(loc, today, now, is24Hour);
+        if (e != null) {
+            return e;
         }
         var tomorrow = new Time.Moment(tomorrowLookup(today.value()));
-        rise = Weather.getSunrise(loc, tomorrow);
-        return (rise == null) ? none : [clock(rise, is24Hour), "RISE", white, rise.value()];
+        e = sunEventOn(loc, tomorrow, now, is24Hour);
+        return (e == null) ? none : e;
+    }
+
+    // The sunrise or sunset of the day containing `day` that nextSunEvent
+    // picks, as sunEventFetch's array, or null if neither is ahead of now.
+    function sunEventOn(loc as Position.Location, day as Time.Moment,
+            now as Time.Moment, is24Hour as Lang.Boolean) as Lang.Array or Null {
+        var rise = Weather.getSunrise(loc, day);
+        var set  = Weather.getSunset(loc, day);
+        var pick = nextSunEvent(now.value(),
+            (rise == null) ? null : rise.value(),
+            (set == null) ? null : set.value());
+        if (pick == SUN_RISE && rise != null) {
+            return [clock(rise, is24Hour), "RISE", Graphics.COLOR_WHITE, rise.value()];
+        }
+        if (pick == SUN_SET && set != null) {
+            return [clock(set, is24Hour), "SET", Graphics.COLOR_WHITE, set.value()];
+        }
+        return null;
+    }
+
+    // The earliest of a day's sunrise and sunset (seconds, null if unknown)
+    // still strictly after now, or SUN_NONE. Usually sunrise comes first,
+    // but at high latitudes or in unusual timezones a day's sunset can fall
+    // after its local midnight and before its sunrise: at 00:05 that sunset
+    // is nearer, and so it is at 23:30 the evening before. A tie keeps
+    // sunrise.
+    function nextSunEvent(now as Lang.Number, rise as Number or Null,
+            set as Number or Null) as Lang.Number {
+        if (rise != null && rise > now) {
+            if (set != null && set > now && set < rise) {
+                return SUN_SET;
+            }
+            return SUN_RISE;
+        }
+        if (set != null && set > now) {
+            return SUN_SET;
+        }
+        return SUN_NONE;
     }
 
     // A moment well inside tomorrow, in seconds: today's local midnight plus
