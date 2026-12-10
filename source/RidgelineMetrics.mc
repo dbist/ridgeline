@@ -144,6 +144,9 @@ module RidgelineMetrics {
         }
         if (id == STRESS) {
             var stress = (info has :stressScore) ? info.stressScore : null;
+            if (stress != null && (stress < 0 || stress > 100)) {
+                stress = null;   // out-of-range sentinel: use the history fallback
+            }
             if (stress == null) {
                 var now = Time.now().value();
                 if (!isFresh(now, stressHistAt)) {
