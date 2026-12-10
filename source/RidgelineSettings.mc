@@ -89,6 +89,18 @@ function ridgelineRingSource() as Lang.Number {
         ? (source as Lang.Number) : RidgelineRing.STEPS;
 }
 
+// Pure part of ridgelineAccentColor: an accent that is not one of the listed
+// colours (black would vanish on the black background) falls back to orange.
+function ridgelineAccentOrDefault(value as Object or Null) as Lang.Number {
+    return (RidgelineColors.nameOf(value) != null)
+        ? (value as Lang.Number) : 0xFF5500;
+}
+
+// The accent colour in effect, shared by the view and the menu (issue #77).
+function ridgelineAccentColor() as Lang.Number {
+    return ridgelineAccentOrDefault(ridgelineGetProperty("AccentColor", 0xFF5500));
+}
+
 // The metric column i shows: an unknown id keeps that column's default.
 function ridgelineColumnMetric(i as Lang.Number) as Lang.Number {
     var fallback = RidgelineMetrics.COLUMN_DEFAULTS[i] as Lang.Number;
@@ -112,7 +124,7 @@ class RidgelineSettingsMenu extends WatchUi.Menu2 {
     function initialize() {
         Menu2.initialize({ :title => Rez.Strings.AppName });
 
-        var accent = ridgelineGetProperty("AccentColor", 0xFF5500);
+        var accent = ridgelineAccentColor();
         Menu2.addItem(new WatchUi.MenuItem(
             Rez.Strings.AccentColorTitle, RidgelineColors.nameOf(accent),
             :accent, null));
@@ -177,7 +189,7 @@ class RidgelineSettingsDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :accent) {
             openPicker(item, "AccentColor", Rez.Strings.AccentColorTitle,
                 RidgelineColors.names(), RidgelineColors.values(),
-                ridgelineGetProperty("AccentColor", 0xFF5500));
+                ridgelineAccentColor());
         } else if (id instanceof Lang.String) {
             // A metric column: the item id is its property key.
             var keys = RidgelineMetrics.COLUMN_KEYS;
