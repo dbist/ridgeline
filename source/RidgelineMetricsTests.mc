@@ -86,15 +86,15 @@ function sunNextBetweenIsSet(logger as Test.Logger) as Lang.Boolean {
 }
 
 (:test)
-function sunNextAfterSetIsTomorrow(logger as Test.Logger) as Lang.Boolean {
+function sunNextAfterSetIsNone(logger as Test.Logger) as Lang.Boolean {
     return RidgelineMetrics.nextSunEvent(6000, 1000, 5000) ==
-            RidgelineMetrics.SUN_TOMORROW &&
+            RidgelineMetrics.SUN_NONE &&
         RidgelineMetrics.nextSunEvent(5000, 1000, 5000) ==
-            RidgelineMetrics.SUN_TOMORROW;
+            RidgelineMetrics.SUN_NONE;
 }
 
 // Today's sunset falls after midnight, before today's sunrise: just after
-// midnight the sunset is nearer, then the sunrise, then tomorrow's.
+// midnight the sunset is nearer, then the sunrise, then neither.
 (:test)
 function sunNextSetBeforeRise(logger as Test.Logger) as Lang.Boolean {
     return RidgelineMetrics.nextSunEvent(300, 1800, 1000) ==
@@ -102,20 +102,47 @@ function sunNextSetBeforeRise(logger as Test.Logger) as Lang.Boolean {
         RidgelineMetrics.nextSunEvent(1200, 1800, 1000) ==
             RidgelineMetrics.SUN_RISE &&
         RidgelineMetrics.nextSunEvent(2000, 1800, 1000) ==
-            RidgelineMetrics.SUN_TOMORROW;
+            RidgelineMetrics.SUN_NONE;
 }
 
-// An unknown event is skipped; with neither known, tomorrow's sunrise.
+// An unknown event is skipped; with neither known, SUN_NONE.
 (:test)
 function sunNextWithMissingEvent(logger as Test.Logger) as Lang.Boolean {
     return RidgelineMetrics.nextSunEvent(500, null, 5000) ==
             RidgelineMetrics.SUN_SET &&
         RidgelineMetrics.nextSunEvent(6000, null, 5000) ==
-            RidgelineMetrics.SUN_TOMORROW &&
+            RidgelineMetrics.SUN_NONE &&
         RidgelineMetrics.nextSunEvent(500, 1000, null) ==
             RidgelineMetrics.SUN_RISE &&
         RidgelineMetrics.nextSunEvent(3000, 1000, null) ==
-            RidgelineMetrics.SUN_TOMORROW &&
+            RidgelineMetrics.SUN_NONE &&
         RidgelineMetrics.nextSunEvent(500, null, null) ==
-            RidgelineMetrics.SUN_TOMORROW;
+            RidgelineMetrics.SUN_NONE;
+}
+
+(:test)
+function sunNextTieKeepsRise(logger as Test.Logger) as Lang.Boolean {
+    return RidgelineMetrics.nextSunEvent(500, 1000, 1000) ==
+        RidgelineMetrics.SUN_RISE;
+}
+
+// The fallback applies the same choice to tomorrow's events. At 23:30, with
+// tomorrow's sunset at 00:10 and sunrise at 05:45, the sunset is nearer.
+(:test)
+function sunNextTomorrowEarlierSet(logger as Test.Logger) as Lang.Boolean {
+    var midnight = 86400;                    // tomorrow's local midnight
+    var now      = midnight - 1800;          // 23:30 today
+    return RidgelineMetrics.nextSunEvent(now, midnight + 20700,
+            midnight + 600) == RidgelineMetrics.SUN_SET &&
+        // A normal tomorrow still shows its sunrise.
+        RidgelineMetrics.nextSunEvent(now, midnight + 20700,
+            midnight + 61200) == RidgelineMetrics.SUN_RISE;
+}
+
+// Tomorrow's sunrise unknown (polar night) but its sunset known: SET.
+(:test)
+function sunNextTomorrowRiseMissing(logger as Test.Logger) as Lang.Boolean {
+    var midnight = 86400;
+    return RidgelineMetrics.nextSunEvent(midnight - 1800, null,
+        midnight + 600) == RidgelineMetrics.SUN_SET;
 }
