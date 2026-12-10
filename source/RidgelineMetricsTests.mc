@@ -1,3 +1,4 @@
+import Toybox.ActivityMonitor;
 import Toybox.Lang;
 import Toybox.Test;
 
@@ -48,4 +49,12 @@ function sunCacheWithoutEventExpiresByAge(logger as Test.Logger) as Lang.Boolean
 (:test)
 function sunCacheStaleWhenClockModeChanges(logger as Test.Logger) as Lang.Boolean {
     return !RidgelineMetrics.sunCacheValid(1010, 1000, 2000, true, false);
+}
+
+// Heart-rate history samples: null and INVALID_HR_SAMPLE are skipped (#74).
+(:test)
+function heartRateSampleValidity(logger as Test.Logger) as Lang.Boolean {
+    return RidgelineMetrics.validHeartRate(62) == 62 &&
+        RidgelineMetrics.validHeartRate(null) == null &&
+        RidgelineMetrics.validHeartRate(ActivityMonitor.INVALID_HR_SAMPLE) == null;
 }

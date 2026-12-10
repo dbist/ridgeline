@@ -359,15 +359,22 @@ module RidgelineMetrics {
         return hrHistory;
     }
 
+    // A heart-rate history sample value if it is a real reading, else null.
+    function validHeartRate(hr as Number or Null) as Number or Null {
+        return (hr != null && hr != ActivityMonitor.INVALID_HR_SAMPLE) ? hr : null;
+    }
+
+    // Newest valid heart rate from the last few history samples: the newest
+    // slot alone is often INVALID_HR_SAMPLE.
     function heartRateHistory() as Number or Null {
         try {
-            var history = ActivityMonitor.getHeartRateHistory(1, true);
+            var history = ActivityMonitor.getHeartRateHistory(5, true);
             if (history != null) {
-                var sample = history.next();
-                if (sample != null &&
-                    sample.heartRate != null &&
-                    sample.heartRate != ActivityMonitor.INVALID_HR_SAMPLE) {
-                    return sample.heartRate;
+                for (var sample = history.next(); sample != null; sample = history.next()) {
+                    var hr = validHeartRate(sample.heartRate);
+                    if (hr != null) {
+                        return hr;
+                    }
                 }
             }
         } catch (e) {
