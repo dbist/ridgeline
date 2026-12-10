@@ -7,6 +7,8 @@ build/
 
 # Developer key — never commit this
 *.der
+*.pem
+*.key
 developer_key*
 
 # Editor

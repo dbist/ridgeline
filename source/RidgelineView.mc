@@ -113,17 +113,12 @@ class RidgelineView extends WatchUi.WatchFace {
         mShowRing = getSetting("ShowGoalRing", true) as Boolean;
         mShowStatus = getSetting("ShowStatusIcons", true) as Boolean;
         mShowMoveBar = getSetting("ShowMoveBar", true) as Boolean;
-        var source = getSetting("RingSource", RidgelineRing.STEPS);
-        mRingSource = RidgelineRing.isValidSource(source)
-            ? (source as Number) : RidgelineRing.STEPS;
-
-        // Which metric each column shows; an unknown id keeps the default.
-        var keys = RidgelineMetrics.COLUMN_KEYS;
+        // Validated the same way as the settings menu, so the menu names
+        // what is on screen (issue #64).
+        mRingSource = ridgelineRingSource();
         mColumns = [] as Array<Number>;
-        for (var i = 0; i < keys.size(); i++) {
-            var fallback = RidgelineMetrics.COLUMN_DEFAULTS[i] as Number;
-            var id = getSetting(keys[i], fallback);
-            mColumns.add(RidgelineMetrics.isValid(id) ? (id as Number) : fallback);
+        for (var i = 0; i < RidgelineMetrics.COLUMN_KEYS.size(); i++) {
+            mColumns.add(ridgelineColumnMetric(i));
         }
 
         // Drop a lap colour that matches the accent, or the first lap past the
@@ -136,38 +131,10 @@ class RidgelineView extends WatchUi.WatchFace {
         }
     }
 
+    // Type-checked like every other read: see ridgelineGetProperty.
     hidden function getSetting(key as String,
             fallback as Properties.ValueType) as Properties.ValueType {
-        var value = null as Properties.ValueType or Null;
-        try {
-            value = Application.Properties.getValue(key);
-        } catch (e) {
-            value = null;
-        }
-        return coerceSetting(value, fallback);
-    }
-
-    // Properties can arrive as the wrong type, and a non-Number accent
-    // crashes setColor and the lap-colour compare.
-    hidden function coerceSetting(value as Properties.ValueType or Null,
-            fallback as Properties.ValueType) as Properties.ValueType {
-        if (fallback instanceof Lang.Boolean) {
-            return (value instanceof Lang.Boolean) ? value : fallback;
-        }
-        if (fallback instanceof Lang.Number) {
-            if (value instanceof Lang.Number) {
-                return value;
-            }
-            if (value instanceof Lang.Long || value instanceof Lang.Float ||
-                value instanceof Lang.Double) {
-                return (value as Long or Float or Double).toNumber();
-            }
-            return fallback;
-        }
-        if (value == null) {
-            return fallback;
-        }
-        return value;
+        return ridgelineGetProperty(key, fallback);
     }
 
     // ---------------------------------------------------------------- draw

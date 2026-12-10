@@ -16,9 +16,11 @@ device whose files are missing.
 
 ## Running the unit tests
 
-The step-ring maths has `(:test)` cases in `source/RidgelineRingTests.mc`.
-They run in the simulator, not in CI. With `SDK` set as in the README's
-*Build* section:
+`(:test)` cases live in `source/*Tests.mc`: the goal-ring maths in
+`RidgelineRingTests.mc`, the metric caches and sunrise/sunset lookup in
+`RidgelineMetricsTests.mc`, and the settings reader in
+`RidgelineSettingsTests.mc`. They run in the simulator, not in CI. With
+`SDK` set as in the README's *Build* section:
 
     "$SDK/bin/connectiq" &                    # start the simulator
     "$SDK/bin/monkeyc" -d enduro3 -f monkey.jungle \
@@ -48,9 +50,11 @@ They run in the simulator, not in CI. With `SDK` set as in the README's
 
 ## Why CI does not build the device binary
 
-The public GitHub Actions workflow (`checks.yml`) checks XML/SVG
-well-formedness, guards against accidentally committing keys or build output,
-and verifies that relative Markdown links resolve. It needs no secrets. It runs
+The public GitHub Actions workflow (`checks.yml`) runs the static checks
+listed in the README, *Continuous integration*: XML/SVG well-formedness,
+`scripts/check-resources.sh`, a guard against committed keys or build output,
+relative Markdown links, the application id and the product list. It needs
+no secrets. It runs
 on pushes to `main` rather than on pull requests, to save Actions minutes, so
 run the same checks locally if you want them before review. What it does
 **not** do is compile for a watch. Device definitions are a separate, authenticated download

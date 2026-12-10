@@ -55,10 +55,16 @@ jobs:
       - name: Install connect-iq-sdk-manager
         run: go install github.com/lindell/connect-iq-sdk-manager-cli@v0.8.4
 
+      # connect-iq-sdk-manager keeps SDKs and devices under ~/.Garmin/ConnectIQ
+      # on Linux (issue #67). Its login token, token.json, lives in that same
+      # folder: cache only the two subfolders, never the whole of it, or the
+      # Garmin token lands in the Actions cache.
       - name: Cache SDK and device definitions
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.config/connect-iq-sdk-manager
+          path: |
+            ~/.Garmin/ConnectIQ/Sdks
+            ~/.Garmin/ConnectIQ/Devices
           key: ciq-${{ env.CIQ_SDK_VERSION }}-${{ hashFiles('manifest.xml') }}
 
       - name: Fetch SDK and devices
