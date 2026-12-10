@@ -113,9 +113,11 @@ module RidgelineMetrics {
         if (n == null || n < 10000 || !n.toString().equals(text)) {
             return text;
         }
+        if (n >= 100000) {
+            return (n / 1000).format("%d") + "k";   // "123k", not "123.5k"
+        }
         if (n >= 99950) {
-            // "123k", not "123.5k"; 99950..99999 round to "100k", not "100.0k"
-            return ((n + 500) / 1000).format("%d") + "k";
+            return "100k";   // "%.1f" would round these up to "100.0k"
         }
         return (n / 1000.0).format("%.1f") + "k";
     }
