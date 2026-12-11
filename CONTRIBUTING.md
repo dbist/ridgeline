@@ -71,7 +71,8 @@ To test the wrapper itself without the SDK, run
 The public GitHub Actions workflow (`checks.yml`) runs the static checks
 listed in the README, *Continuous integration*: XML/SVG well-formedness,
 `scripts/check-resources.sh`, a guard against committed keys or build output,
-relative Markdown links, the application id and the product list. It needs
+relative Markdown links, the application id, the product list, and the
+tests of `scripts/check-simulator-tests.py`. It needs
 no secrets. It runs
 on pushes to `main` rather than on pull requests, to save Actions minutes, so
 run the same checks locally if you want them before review. What it does

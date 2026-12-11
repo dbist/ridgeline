@@ -59,6 +59,42 @@ function heartRateSampleValidity(logger as Test.Logger) as Lang.Boolean {
         RidgelineMetrics.validHeartRate(ActivityMonitor.INVALID_HR_SAMPLE) == null;
 }
 
+// A history sample stands in for live heart rate only while it is recent
+// (#87): at the limit it counts, a second past it doesn't.
+(:test)
+function heartRateHistoryAge(logger as Test.Logger) as Lang.Boolean {
+    var now = 100000;
+    var max = RidgelineMetrics.HR_MAX_AGE_SECS;
+    return RidgelineMetrics.recentHeartRate(62, now - 60, now) == 62 &&
+        RidgelineMetrics.recentHeartRate(62, now - max, now) == 62 &&
+        RidgelineMetrics.recentHeartRate(62, now - max - 1, now) == null &&
+        RidgelineMetrics.recentHeartRate(62, now - 86400, now) == null;
+}
+
+// No sample time, or one ahead of the clock, can't be judged: kept. An
+// invalid reading is still dropped however recent.
+(:test)
+function heartRateHistoryUnknownAge(logger as Test.Logger) as Lang.Boolean {
+    var now = 100000;
+    return RidgelineMetrics.recentHeartRate(62, null, now) == 62 &&
+        RidgelineMetrics.recentHeartRate(62, now + 30, now) == 62 &&
+        RidgelineMetrics.recentHeartRate(
+            ActivityMonitor.INVALID_HR_SAMPLE, now - 10, now) == null &&
+        RidgelineMetrics.recentHeartRate(null, now - 10, now) == null;
+}
+
+// Altitude rounds to the nearest unit rather than truncating (#91).
+(:test)
+function fmtRoundedAltitude(logger as Test.Logger) as Lang.Boolean {
+    return RidgelineMetrics.fmtRounded(999.8).equals("1000") &&
+        RidgelineMetrics.fmtRounded(12.4).equals("12") &&
+        RidgelineMetrics.fmtRounded(-3.6).equals("-4") &&
+        RidgelineMetrics.fmtRounded(250).equals("250") &&
+        RidgelineMetrics.fmtRounded(null).equals("--") &&
+        // Counts still truncate.
+        RidgelineMetrics.fmt(999.8).equals("999");
+}
+
 (:test)
 function compactBelowTenThousandUnchanged(logger as Test.Logger) as Lang.Boolean {
     return RidgelineMetrics.compact("9999").equals("9999");

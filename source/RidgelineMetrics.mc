@@ -3,6 +3,7 @@ import Toybox.ActivityMonitor;
 import Toybox.Complications;
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Math;
 import Toybox.Position;
 import Toybox.SensorHistory;
 import Toybox.System;
@@ -194,7 +195,7 @@ module RidgelineMetrics {
             return sunEvent(settings.is24Hour);
         }
         if (id == ALTITUDE) {
-            return [fmt(altitude(settings)), "ALT", white];
+            return [fmtRounded(altitude(settings)), "ALT", white];
         }
         return ["--", "", white];
     }
@@ -398,6 +399,16 @@ module RidgelineMetrics {
         return (value == null) ? "--" : value.toNumber().format("%d");
     }
 
+    // Like fmt, but to the nearest whole number rather than truncated, for
+    // measurements such as altitude: 999.8 m shows as 1000, not 999 (#91).
+    // Counts (steps, floors, calories) keep fmt.
+    function fmtRounded(value as Numeric or Null) as Lang.String {
+        if (value == null) {
+            return "--";
+        }
+        return Math.round(value.toFloat()).toNumber().format("%d");
+    }
+
     // Live heart rate, else the most recent sample from the daily history.
     // The live value is read every frame; the history fallback at most once
     // a minute, since its samples are minutes apart anyway.
@@ -420,14 +431,34 @@ module RidgelineMetrics {
         return (hr != null && hr != ActivityMonitor.INVALID_HR_SAMPLE) ? hr : null;
     }
 
-    // Newest valid heart rate from the last few history samples: the newest
-    // slot alone is often INVALID_HR_SAMPLE.
+    // How old a history sample may be and still stand in for a live reading
+    // (#87). Older than this, the watch has most likely come off the wrist,
+    // and an old reading shown as current would mislead.
+    const HR_MAX_AGE_SECS = 600;
+
+    // validHeartRate, and also null if the sample was taken more than
+    // HR_MAX_AGE_SECS before now (both in seconds). A sample with no time,
+    // or one after now (the clock moved back), can't be judged and is kept,
+    // as before #87.
+    function recentHeartRate(hr as Number or Null, when as Number or Null,
+            now as Lang.Number) as Number or Null {
+        if (when != null && now - when > HR_MAX_AGE_SECS) {
+            return null;
+        }
+        return validHeartRate(hr);
+    }
+
+    // Newest valid, recent heart rate from the last few history samples:
+    // the newest slot alone is often INVALID_HR_SAMPLE.
     function heartRateHistory() as Number or Null {
         try {
             var history = ActivityMonitor.getHeartRateHistory(5, true);
             if (history != null) {
+                var now = Time.now().value();
                 for (var sample = history.next(); sample != null; sample = history.next()) {
-                    var hr = validHeartRate(sample.heartRate);
+                    var when = sample.when;
+                    var hr = recentHeartRate(sample.heartRate,
+                        (when == null) ? null : when.value(), now);
                     if (hr != null) {
                         return hr;
                     }
