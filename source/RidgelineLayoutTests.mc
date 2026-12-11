@@ -1,6 +1,32 @@
 import Toybox.Lang;
 import Toybox.Test;
 
+(:test)
+function metricSlotReservesSpaceForBoltAndOddWidths(logger as Test.Logger) as Lang.Boolean {
+    return RidgelineLayout.columnTextFits(0, 39, 5, -25, 25) &&
+        !RidgelineLayout.columnTextFits(0, 41, 5, -25, 25) &&
+        !RidgelineLayout.columnTextFits(0, 51, 0, -25, 25);
+}
+
+(:test)
+function metricSlotRespectsBothSidesOfRing(logger as Test.Logger) as Lang.Boolean {
+    return RidgelineLayout.columnTextFits(-60, 40, 0, -80, -35) &&
+        !RidgelineLayout.columnTextFits(-60, 41, 0, -80, -35) &&
+        !RidgelineLayout.columnTextFits(60, 37, 2, 35, 80);
+}
+
+(:test)
+function metricOverflowPreservesContentThatFits(logger as Test.Logger) as Lang.Boolean {
+    return RidgelineLayout.columnValueFit(50, 40, 9, 10, 25, 75) ==
+            RidgelineLayout.COLUMN_TEXT_ONLY &&
+        RidgelineLayout.columnValueFit(210, 40, 9, 10, 185, 240) ==
+            RidgelineLayout.COLUMN_FULL &&
+        RidgelineLayout.columnValueFit(140, 80, 0, 10, 110, 170) ==
+            RidgelineLayout.COLUMN_TRUNCATED &&
+        RidgelineLayout.columnValueFit(140, 80, 0, 10, 137, 144) ==
+            RidgelineLayout.COLUMN_HIDDEN;
+}
+
 // Seconds box against the goal ring (issue #70), with the Enduro 3's
 // metrics: 280x280, FONT_NUMBER_HOT 107px, FONT_TINY 30px, the time centred
 // at cy - h*0.05 = 126. The box is then rows 143..172. The pair width of 29

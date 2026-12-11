@@ -1,6 +1,15 @@
 import Toybox.Lang;
 import Toybox.Test;
 
+(:test)
+function secondsPowerSaverIsOptIn(logger as Test.Logger) as Lang.Boolean {
+    return ridgelineSecondsVisible(true, false, true, true) &&
+        ridgelineSecondsVisible(true, true, false, false) &&
+        !ridgelineSecondsVisible(true, true, true, false) &&
+        !ridgelineSecondsVisible(true, true, false, true) &&
+        !ridgelineSecondsVisible(false, false, false, false);
+}
+
 // The shared settings reader (issue #64). (:test) code is left out of normal
 // builds; see CONTRIBUTING.md, "Running the unit tests".
 

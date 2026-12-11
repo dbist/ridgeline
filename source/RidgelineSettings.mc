@@ -119,6 +119,11 @@ function ridgelineNameOf(names as Lang.Array<Lang.ResourceId>,
     return null;
 }
 
+function ridgelineSecondsVisible(show as Boolean, savePower as Boolean,
+        doNotDisturb as Boolean, lowBattery as Boolean) as Boolean {
+    return show && !(savePower && (doNotDisturb || lowBattery));
+}
+
 class RidgelineSettingsMenu extends WatchUi.Menu2 {
 
     function initialize() {
@@ -132,6 +137,10 @@ class RidgelineSettingsMenu extends WatchUi.Menu2 {
         Menu2.addItem(new WatchUi.ToggleMenuItem(
             Rez.Strings.ShowSecondsTitle, null, :seconds,
             true.equals(ridgelineGetProperty("ShowSeconds", true)), null));
+
+        Menu2.addItem(new WatchUi.ToggleMenuItem(
+            Rez.Strings.SaveSecondsPowerTitle, null, :secondsPower,
+            true.equals(ridgelineGetProperty("SaveSecondsPower", false)), null));
 
         Menu2.addItem(new WatchUi.ToggleMenuItem(
             Rez.Strings.ShowGoalRingTitle, null, :ring,
@@ -176,6 +185,8 @@ class RidgelineSettingsDelegate extends WatchUi.Menu2InputDelegate {
         var id = item.getId();
         if (id == :seconds) {
             ridgelineSetProperty("ShowSeconds", (item as WatchUi.ToggleMenuItem).isEnabled());
+        } else if (id == :secondsPower) {
+            ridgelineSetProperty("SaveSecondsPower", (item as WatchUi.ToggleMenuItem).isEnabled());
         } else if (id == :ring) {
             ridgelineSetProperty("ShowGoalRing", (item as WatchUi.ToggleMenuItem).isEnabled());
         } else if (id == :status) {
