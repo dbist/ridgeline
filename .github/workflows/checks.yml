@@ -39,6 +39,11 @@ jobs:
       - name: Strings, properties, setting keys and drawables agree
         run: scripts/check-resources.sh
 
+      - name: Simulator test-check script passes its own tests
+        # scripts/check-simulator-tests.py has unit tests that need no SDK
+        # (issue #88); Python 3 is on ubuntu-latest.
+        run: python3 -m unittest discover -s tests -v
+
       - name: No key material or build output is tracked
         run: |
           set -euo pipefail

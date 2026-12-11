@@ -59,6 +59,61 @@ function heartRateSampleValidity(logger as Test.Logger) as Lang.Boolean {
         RidgelineMetrics.validHeartRate(ActivityMonitor.INVALID_HR_SAMPLE) == null;
 }
 
+// A history sample stands in for live heart rate only while it is recent
+// (#87): at the limit it counts, a second past it doesn't. heartRate()
+// applies this on every read of its cached sample, not only on fetch, so
+// the same sample read at 600 s and then 601 s goes from shown to "--".
+(:test)
+function heartRateHistoryAge(logger as Test.Logger) as Lang.Boolean {
+    var when = 100000;
+    return RidgelineMetrics.recentHeartRate(62, when, when + 60, 600) == 62 &&
+        RidgelineMetrics.recentHeartRate(62, when, when + 600, 600) == 62 &&
+        RidgelineMetrics.recentHeartRate(62, when, when + 601, 600) == null &&
+        RidgelineMetrics.recentHeartRate(62, when, when + 86400, 600) == null &&
+        RidgelineMetrics.HR_MAX_AGE_SECS == 600;
+}
+
+// Missing timestamps and timestamps beyond the bounded clock-skew allowance
+// cannot establish freshness. Small skew is tolerated.
+(:test)
+function heartRateHistoryUnknownAge(logger as Test.Logger) as Lang.Boolean {
+    var now = 100000;
+    return RidgelineMetrics.recentHeartRate(62, null, now, 600) == null &&
+        RidgelineMetrics.recentHeartRate(62, now + 30, now, 600) == 62 &&
+        RidgelineMetrics.recentHeartRate(62, now + 61, now, 600) == null &&
+        RidgelineMetrics.recentHeartRate(62, now - 3600, now, 600) == null &&
+        RidgelineMetrics.recentHeartRate(
+            ActivityMonitor.INVALID_HR_SAMPLE, now - 10, now, 600) == null &&
+        RidgelineMetrics.recentHeartRate(null, now - 10, now, 600) == null;
+}
+
+// Exercise the same production cache read with the fetch cache still fresh:
+// a sample 599 s old at fetch reads as 600 s old at +1, then 601 s at +2.
+(:test)
+function heartRateCachedSampleRechecked(logger as Test.Logger) as Lang.Boolean {
+    var sampleWhen = 100000;
+    var fetchedAt = sampleWhen + 599;
+    var cachedBpm = 62;
+    return RidgelineMetrics.isFresh(fetchedAt + 1, fetchedAt) &&
+        RidgelineMetrics.cachedHeartRate(cachedBpm, sampleWhen,
+            fetchedAt + 1) == 62 &&
+        RidgelineMetrics.isFresh(fetchedAt + 2, fetchedAt) &&
+        RidgelineMetrics.cachedHeartRate(cachedBpm, sampleWhen,
+            fetchedAt + 2) == null;
+}
+
+// Altitude rounds to the nearest unit rather than truncating (#91).
+(:test)
+function fmtRoundedAltitude(logger as Test.Logger) as Lang.Boolean {
+    return RidgelineMetrics.fmtRounded(999.8).equals("1000") &&
+        RidgelineMetrics.fmtRounded(12.4).equals("12") &&
+        RidgelineMetrics.fmtRounded(-3.6).equals("-4") &&
+        RidgelineMetrics.fmtRounded(250).equals("250") &&
+        RidgelineMetrics.fmtRounded(null).equals("--") &&
+        // Counts still truncate.
+        RidgelineMetrics.fmt(999.8).equals("999");
+}
+
 (:test)
 function compactBelowTenThousandUnchanged(logger as Test.Logger) as Lang.Boolean {
     return RidgelineMetrics.compact("9999").equals("9999");

@@ -259,11 +259,17 @@ compile the device binary.
   is read.
 - `source/RidgelineRing.mc` — goal-ring maths, kept free of drawing so it
   can be unit tested.
+- `source/RidgelineLayout.mc` — where the seconds go beside the time, kept
+  free of drawing so it can be unit tested.
 - `source/RidgelineSettings.mc` — the on-watch settings menu and the shared
   settings reader.
 - `source/*Tests.mc` — `(:test)` cases; see CONTRIBUTING.md.
 - `scripts/check-resources.sh` — cross-checks resource ids, setting keys and
   list values without the SDK.
+- `scripts/check-simulator-tests.py` — runs the `(:test)` build in the
+  simulator and judges it by the results summary; see CONTRIBUTING.md.
+- `tests/` — the script's own tests and sample simulator output; they need
+  no SDK.
 - `manifest.xml` — app id, target devices, permissions.
 - `resources/` — strings, settings, launcher icon.
 - `screenshot.png` — Enduro 3 simulator capture of the current layout.
@@ -295,7 +301,8 @@ minutes, so a PR is checked once it merges. It covers:
 - a guard against key material or build output being committed;
 - relative-link validation across the Markdown;
 - that the application id is not the scaffold placeholder;
-- that `manifest.xml` declares exactly the products this README claims.
+- that `manifest.xml` declares exactly the products this README claims;
+- the unit tests of `scripts/check-simulator-tests.py` (`tests/`).
 
 There is deliberately **no automated device build**. The Connect IQ SDK ships
 no device definitions — they are a separate, authenticated download — so
