@@ -429,7 +429,7 @@ module RidgelineMetrics {
         // Re-check the age on every read, not only when fetching: a sample
         // fetched just inside the limit would otherwise show for up to
         // CACHE_SECS past it.
-        return recentHeartRate(hrHistory, hrHistoryWhen, now, HR_MAX_AGE_SECS);
+        return cachedHeartRate(hrHistory, hrHistoryWhen, now);
     }
 
     // A heart-rate history sample value if it is a real reading, else null.
@@ -454,6 +454,12 @@ module RidgelineMetrics {
             return null;
         }
         return validHeartRate(hr);
+    }
+
+    // The cache read path deliberately rechecks sample age on every frame.
+    function cachedHeartRate(hr as Number or Null, when as Number or Null,
+            now as Lang.Number) as Number or Null {
+        return recentHeartRate(hr, when, now, HR_MAX_AGE_SECS);
     }
 
     // Newest valid, recent heart rate from the last few history samples, as

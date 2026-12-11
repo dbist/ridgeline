@@ -87,19 +87,19 @@ function heartRateHistoryUnknownAge(logger as Test.Logger) as Lang.Boolean {
         RidgelineMetrics.recentHeartRate(null, now - 10, now, 600) == null;
 }
 
-// The cached [bpm, timestamp] is checked at read time while its fetch cache
-// remains fresh; the same sample expires exactly after the 600-second limit.
+// Exercise the same production cache read with the fetch cache still fresh:
+// a sample 599 s old at fetch reads as 600 s old at +1, then 601 s at +2.
 (:test)
 function heartRateCachedSampleRechecked(logger as Test.Logger) as Lang.Boolean {
-    var fetchedAt = 100000;
-    var sampleWhen = fetchedAt - 10;
+    var sampleWhen = 100000;
+    var fetchedAt = sampleWhen + 599;
     var cachedBpm = 62;
     return RidgelineMetrics.isFresh(fetchedAt + 1, fetchedAt) &&
-        RidgelineMetrics.recentHeartRate(cachedBpm, sampleWhen,
-            sampleWhen + 600, 600) == 62 &&
+        RidgelineMetrics.cachedHeartRate(cachedBpm, sampleWhen,
+            fetchedAt + 1) == 62 &&
         RidgelineMetrics.isFresh(fetchedAt + 2, fetchedAt) &&
-        RidgelineMetrics.recentHeartRate(cachedBpm, sampleWhen,
-            sampleWhen + 601, 600) == null;
+        RidgelineMetrics.cachedHeartRate(cachedBpm, sampleWhen,
+            fetchedAt + 2) == null;
 }
 
 // Altitude rounds to the nearest unit rather than truncating (#91).
