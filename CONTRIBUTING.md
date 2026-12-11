@@ -17,7 +17,7 @@ device whose files are missing.
 ## Running the unit tests
 
 `(:test)` cases live in `source/*Tests.mc`: the goal-ring maths in
-`RidgelineRingTests.mc`, the metric caches and sunrise/sunset lookup in
+`RidgelineRingTests.mc`, seconds geometry in `RidgelineLayoutTests.mc`, the metric caches and sunrise/sunset lookup in
 `RidgelineMetricsTests.mc`, and the settings reader in
 `RidgelineSettingsTests.mc`. They run in the simulator, not in CI. With
 `SDK` set as in the README's *Build* section:
