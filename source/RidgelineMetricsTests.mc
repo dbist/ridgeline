@@ -183,3 +183,25 @@ function sunNextTomorrowRiseMissing(logger as Test.Logger) as Lang.Boolean {
     return RidgelineMetrics.nextSunEvent(midnight - 1800, null,
         midnight + 600) == RidgelineMetrics.SUN_SET;
 }
+
+// Status-row complication hold geometry (issue #61).
+(:test)
+function statusHoldLoneDotHasMinimumWidth(logger as Test.Logger) as Lang.Boolean {
+    var box = RidgelineStatusLayout.holdBounds(280, 34, 140, 140);
+    return box[0] <= 119 && box[2] >= 161;
+}
+
+(:test)
+function statusHoldCoversWholeRowAboveDate(logger as Test.Logger) as Lang.Boolean {
+    // Enduro 3: four icons 14px apart, date centred at 56 with a 34px font.
+    var box = RidgelineStatusLayout.holdBounds(280, 34, 119, 161);
+    return box[0] < 115 && box[2] > 165 &&
+        box[1] <= 28 && box[3] >= 36 && box[3] < 39;
+}
+
+(:test)
+function statusHoldBottomTracksDateFontHeight(logger as Test.Logger) as Lang.Boolean {
+    var shortFont = RidgelineStatusLayout.holdBounds(280, 30, 140, 140);
+    var tallFont = RidgelineStatusLayout.holdBounds(280, 36, 140, 140);
+    return tallFont[3] < shortFont[3] && tallFont[3] < 38 && shortFont[3] < 41;
+}

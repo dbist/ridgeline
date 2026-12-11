@@ -10,6 +10,27 @@ import Toybox.Activity;
 import Toybox.Application;
 import Toybox.Complications;
 
+// Shared by the draw code and the status hold-geometry tests.
+module RidgelineStatusLayout {
+    const DATE_Y = 0.20;
+    const ROW_Y = 0.115;
+    const STATUS_GAP = 14; // centre-to-centre icon spacing
+
+    function holdBounds(h as Number, dateFontH as Number, firstX as Number,
+            lastX as Number) as Array<Numeric> {
+        // Pad the outer icons by one pitch; a lone dot gets at least three
+        // pitches of width overall.
+        var pad = (firstX == lastX) ? STATUS_GAP * 1.5 : STATUS_GAP;
+        var y = h * ROW_Y;
+        var dateTop = (h * DATE_Y) - (dateFontH / 2.0);
+        // Hit-test edges are inclusive, so leave the date's first pixel out.
+        var lastY = dateTop.toNumber() - 1;
+        var bottom = y + STATUS_GAP;
+        return [firstX - pad, y - STATUS_GAP, lastX + pad,
+            (bottom < lastY) ? bottom : lastY] as Array<Numeric>;
+    }
+}
+
 class RidgelineView extends WatchUi.WatchFace {
 
     hidden const LABEL_COLOR = 0x555555;
@@ -19,8 +40,6 @@ class RidgelineView extends WatchUi.WatchFace {
     hidden const LABEL_COLOR_BRIGHT = 0xAAAAAA;
     hidden const CHARGING_COLOR = 0x55FF55;
     hidden const DISCONNECTED_COLOR = 0xFF0000;
-    // Centre-to-centre spacing of the status row's icons.
-    hidden const STATUS_GAP = 14;
 
     // Goal-ring colours for each multiple of the goal past the first: light
     // green, blue, purple, then repeat. All are in the 64-colour MIP palette.
@@ -50,7 +69,7 @@ class RidgelineView extends WatchUi.WatchFace {
     hidden var mShowMoveBar as Boolean = true;
     hidden var mLapColors as Array<Number> = LAP_COLORS;
     hidden var mColumns as Lang.Array<Lang.Number> = RidgelineMetrics.COLUMN_DEFAULTS;
-    // Tap targets for the metric columns, from the last onUpdate:
+    // Hold targets for the metric columns and status row, from the last onUpdate:
     // [[left, top, right, bottom, complicationType or null], ...].
     hidden var mHitBoxes as Lang.Array = [];
 
@@ -197,6 +216,7 @@ class RidgelineView extends WatchUi.WatchFace {
                 mSecsBox = box;
             }
         }
+        // Metrics rebuilds the hold targets before the status row can append one.
         drawMetrics(dc, info, stats, settings);
         drawStatusRow(dc, settings);
     }
@@ -330,7 +350,7 @@ class RidgelineView extends WatchUi.WatchFace {
 
     hidden function drawDate(dc as Dc) as Void {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(mCx, mH * 0.20, Graphics.FONT_SMALL, mDateText,
+        dc.drawText(mCx, mH * RidgelineStatusLayout.DATE_Y, Graphics.FONT_SMALL, mDateText,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
@@ -543,7 +563,7 @@ class RidgelineView extends WatchUi.WatchFace {
         dc.fillPolygon(pts);
     }
 
-    // The complication behind the metric column at (x, y), or null.
+    // The complication for the hold target at (x, y), or null.
     function complicationAt(x as Number, y as Number) as Complications.Type or Null {
         for (var i = 0; i < mHitBoxes.size(); i++) {
             var b = mHitBoxes[i] as Lang.Array;
@@ -644,13 +664,23 @@ class RidgelineView extends WatchUi.WatchFace {
             if (alarms != null && alarms > 0)     { items.add(:alarm); }
         }
         var count = settings.notificationCount;
-        if (count != null && count > 0) { items.add(:notify); }
+        var showDot = count != null && count > 0;
+        if (showDot) { items.add(:notify); }
 
         var n = items.size();
-        var y = mH * 0.115;
-        var x = mCx - (((n - 1) * STATUS_GAP) / 2);
+        var y = mH * RidgelineStatusLayout.ROW_Y;
+        var gap = RidgelineStatusLayout.STATUS_GAP;
+        var span = (n - 1) * gap;
+        var x = mCx - (span / 2);
         for (var i = 0; i < n; i++) {
-            drawStatusIcon(dc, items[i], x + (i * STATUS_GAP), y);
+            drawStatusIcon(dc, items[i], x + (i * gap), y);
+        }
+
+        if (showDot && (Complications has :COMPLICATION_TYPE_NOTIFICATION_COUNT)) {
+            var bounds = RidgelineStatusLayout.holdBounds(mH,
+                dc.getFontHeight(Graphics.FONT_SMALL), x, x + span);
+            mHitBoxes.add([bounds[0], bounds[1], bounds[2], bounds[3],
+                Complications.COMPLICATION_TYPE_NOTIFICATION_COUNT]);
         }
     }
 

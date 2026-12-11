@@ -187,7 +187,9 @@ press START → *Customize*. Changes apply immediately.
   Sunrise/sunset needs a location from the last weather update or GPS
   activity, and shows `--` until there is one. If the row runs out of
   room, values of 10,000 or more shorten to `12.3k`. Touch and hold a
-  column to open the watch's own widget for that metric.
+  column to open the watch's own widget for that metric. When the
+  notification dot is visible, touch and hold anywhere on the status row
+  above the date to open the watch's notifications.
 
 The ring fills in the accent colour until you reach the goal. Past the
 goal, each further multiple of it is a lap in its own colour — light green,
