@@ -72,6 +72,7 @@ module RidgelineMetrics {
     const CACHE_SECS = 60;
     var hrHistory     as Number or Null  = null;  // heart-rate history fallback
     var hrHistoryAt   as Number or Null  = null;
+    var hrHistoryWhen as Number or Null  = null;  // that sample's time in seconds, or null
     var elevHistory   as Numeric or Null = null;  // elevation history fallback, metres
     var elevHistoryAt as Number or Null  = null;
     var bodyBattery   as Numeric or Null = null;  // latest(:getBodyBatteryHistory)
@@ -420,10 +421,15 @@ module RidgelineMetrics {
 
         var now = Time.now().value();
         if (!isFresh(now, hrHistoryAt)) {
-            hrHistory   = heartRateHistory();
-            hrHistoryAt = now;
+            var h = heartRateHistory(now);
+            hrHistory     = (h == null) ? null : h[0] as Number;
+            hrHistoryWhen = (h == null) ? null : h[1] as Number or Null;
+            hrHistoryAt   = now;
         }
-        return hrHistory;
+        // Re-check the age on every read, not only when fetching: a sample
+        // fetched just inside the limit would otherwise show for up to
+        // CACHE_SECS past it.
+        return recentHeartRate(hrHistory, hrHistoryWhen, now, HR_MAX_AGE_SECS);
     }
 
     // A heart-rate history sample value if it is a real reading, else null.
@@ -437,30 +443,31 @@ module RidgelineMetrics {
     const HR_MAX_AGE_SECS = 600;
 
     // validHeartRate, and also null if the sample was taken more than
-    // HR_MAX_AGE_SECS before now (both in seconds). A sample with no time,
-    // or one after now (the clock moved back), can't be judged and is kept,
-    // as before #87.
+    // maxAge seconds before now (all in seconds). A sample with no time, or
+    // one after now (the clock moved back), can't be judged and is kept, as
+    // before #87.
     function recentHeartRate(hr as Number or Null, when as Number or Null,
-            now as Lang.Number) as Number or Null {
-        if (when != null && now - when > HR_MAX_AGE_SECS) {
+            now as Lang.Number, maxAge as Lang.Number) as Number or Null {
+        if (when != null && now - when > maxAge) {
             return null;
         }
         return validHeartRate(hr);
     }
 
-    // Newest valid, recent heart rate from the last few history samples:
-    // the newest slot alone is often INVALID_HR_SAMPLE.
-    function heartRateHistory() as Number or Null {
+    // Newest valid, recent heart rate from the last few history samples, as
+    // [bpm, sample time in seconds or null], or null: the newest slot alone
+    // is often INVALID_HR_SAMPLE.
+    function heartRateHistory(now as Lang.Number) as Lang.Array or Null {
         try {
             var history = ActivityMonitor.getHeartRateHistory(5, true);
             if (history != null) {
-                var now = Time.now().value();
                 for (var sample = history.next(); sample != null; sample = history.next()) {
-                    var when = sample.when;
-                    var hr = recentHeartRate(sample.heartRate,
-                        (when == null) ? null : when.value(), now);
+                    var moment = sample.when;
+                    var when = (moment == null) ? null : moment.value();
+                    var hr = recentHeartRate(sample.heartRate, when, now,
+                        HR_MAX_AGE_SECS);
                     if (hr != null) {
-                        return hr;
+                        return [hr, when];
                     }
                 }
             }

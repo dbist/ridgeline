@@ -60,15 +60,17 @@ function heartRateSampleValidity(logger as Test.Logger) as Lang.Boolean {
 }
 
 // A history sample stands in for live heart rate only while it is recent
-// (#87): at the limit it counts, a second past it doesn't.
+// (#87): at the limit it counts, a second past it doesn't. heartRate()
+// applies this on every read of its cached sample, not only on fetch, so
+// the same sample read at 600 s and then 601 s goes from shown to "--".
 (:test)
 function heartRateHistoryAge(logger as Test.Logger) as Lang.Boolean {
-    var now = 100000;
-    var max = RidgelineMetrics.HR_MAX_AGE_SECS;
-    return RidgelineMetrics.recentHeartRate(62, now - 60, now) == 62 &&
-        RidgelineMetrics.recentHeartRate(62, now - max, now) == 62 &&
-        RidgelineMetrics.recentHeartRate(62, now - max - 1, now) == null &&
-        RidgelineMetrics.recentHeartRate(62, now - 86400, now) == null;
+    var when = 100000;
+    return RidgelineMetrics.recentHeartRate(62, when, when + 60, 600) == 62 &&
+        RidgelineMetrics.recentHeartRate(62, when, when + 600, 600) == 62 &&
+        RidgelineMetrics.recentHeartRate(62, when, when + 601, 600) == null &&
+        RidgelineMetrics.recentHeartRate(62, when, when + 86400, 600) == null &&
+        RidgelineMetrics.HR_MAX_AGE_SECS == 600;
 }
 
 // No sample time, or one ahead of the clock, can't be judged: kept. An
@@ -76,11 +78,11 @@ function heartRateHistoryAge(logger as Test.Logger) as Lang.Boolean {
 (:test)
 function heartRateHistoryUnknownAge(logger as Test.Logger) as Lang.Boolean {
     var now = 100000;
-    return RidgelineMetrics.recentHeartRate(62, null, now) == 62 &&
-        RidgelineMetrics.recentHeartRate(62, now + 30, now) == 62 &&
+    return RidgelineMetrics.recentHeartRate(62, null, now, 600) == 62 &&
+        RidgelineMetrics.recentHeartRate(62, now + 30, now, 600) == 62 &&
         RidgelineMetrics.recentHeartRate(
-            ActivityMonitor.INVALID_HR_SAMPLE, now - 10, now) == null &&
-        RidgelineMetrics.recentHeartRate(null, now - 10, now) == null;
+            ActivityMonitor.INVALID_HR_SAMPLE, now - 10, now, 600) == null &&
+        RidgelineMetrics.recentHeartRate(null, now - 10, now, 600) == null;
 }
 
 // Altitude rounds to the nearest unit rather than truncating (#91).
