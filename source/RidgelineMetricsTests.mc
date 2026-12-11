@@ -73,16 +73,33 @@ function heartRateHistoryAge(logger as Test.Logger) as Lang.Boolean {
         RidgelineMetrics.HR_MAX_AGE_SECS == 600;
 }
 
-// No sample time, or one ahead of the clock, can't be judged: kept. An
-// invalid reading is still dropped however recent.
+// Missing timestamps and timestamps beyond the bounded clock-skew allowance
+// cannot establish freshness. Small skew is tolerated.
 (:test)
 function heartRateHistoryUnknownAge(logger as Test.Logger) as Lang.Boolean {
     var now = 100000;
-    return RidgelineMetrics.recentHeartRate(62, null, now, 600) == 62 &&
+    return RidgelineMetrics.recentHeartRate(62, null, now, 600) == null &&
         RidgelineMetrics.recentHeartRate(62, now + 30, now, 600) == 62 &&
+        RidgelineMetrics.recentHeartRate(62, now + 61, now, 600) == null &&
+        RidgelineMetrics.recentHeartRate(62, now - 3600, now, 600) == null &&
         RidgelineMetrics.recentHeartRate(
             ActivityMonitor.INVALID_HR_SAMPLE, now - 10, now, 600) == null &&
         RidgelineMetrics.recentHeartRate(null, now - 10, now, 600) == null;
+}
+
+// The cached [bpm, timestamp] is checked at read time while its fetch cache
+// remains fresh; the same sample expires exactly after the 600-second limit.
+(:test)
+function heartRateCachedSampleRechecked(logger as Test.Logger) as Lang.Boolean {
+    var fetchedAt = 100000;
+    var sampleWhen = fetchedAt - 10;
+    var cachedBpm = 62;
+    return RidgelineMetrics.isFresh(fetchedAt + 1, fetchedAt) &&
+        RidgelineMetrics.recentHeartRate(cachedBpm, sampleWhen,
+            sampleWhen + 600, 600) == 62 &&
+        RidgelineMetrics.isFresh(fetchedAt + 2, fetchedAt) &&
+        RidgelineMetrics.recentHeartRate(cachedBpm, sampleWhen,
+            sampleWhen + 601, 600) == null;
 }
 
 // Altitude rounds to the nearest unit rather than truncating (#91).

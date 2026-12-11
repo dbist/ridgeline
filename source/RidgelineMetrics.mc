@@ -442,13 +442,15 @@ module RidgelineMetrics {
     // and an old reading shown as current would mislead.
     const HR_MAX_AGE_SECS = 600;
 
-    // validHeartRate, and also null if the sample was taken more than
-    // maxAge seconds before now (all in seconds). A sample with no time, or
-    // one after now (the clock moved back), can't be judged and is kept, as
-    // before #87.
+    // Allow small device clock skew, but reject undated samples and samples
+    // too far in the future: neither can safely prove freshness.
+    const HR_MAX_FUTURE_SECS = 60;
+
+    // Valid only when its timestamp proves it is recent, allowing a small
+    // bounded clock skew (all times in seconds).
     function recentHeartRate(hr as Number or Null, when as Number or Null,
             now as Lang.Number, maxAge as Lang.Number) as Number or Null {
-        if (when != null && now - when > maxAge) {
+        if (when == null || when - now > HR_MAX_FUTURE_SECS || now - when > maxAge) {
             return null;
         }
         return validHeartRate(hr);
