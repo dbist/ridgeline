@@ -22,10 +22,28 @@ device whose files are missing.
 `RidgelineSettingsTests.mc`. They run in the simulator, not in CI. With
 `SDK` set as in the README's *Build* section:
 
-    "$SDK/bin/connectiq" &                    # start the simulator
+    "$SDK/bin/connectiq" &                    # wait for the simulator to open
+    mkdir -p build
     "$SDK/bin/monkeyc" -d enduro3 -f monkey.jungle \
-      -y ~/.garmin/developer_key.der -t -o build/RidgelineTest.prg
-    "$SDK/bin/monkeydo" build/RidgelineTest.prg enduro3 -t
+      -y ~/.garmin/developer_key.der -t -o build/RidgelineTest.prg &&
+    SDK="$SDK" scripts/check-simulator-tests.py build/RidgelineTest.prg
+
+Run the [local check](scripts/check-simulator-tests.py) only after a successful
+`monkeyc -t` build. It uses Python 3 (standard library only) on macOS or Linux,
+keeps combined `monkeydo` stdout and stderr in a new `build/monkeydo-*.log` per
+run, and prints the log path. The default timeout is 120 seconds; override it
+with `--timeout SECONDS`.
+
+On macOS with Connect IQ SDK 9.2.0 and Enduro 3, `monkeydo` can return exit
+status `1` after a passing run (issue #83). The wrapper accepts `0` or `1` only
+when the final results table contains at least one test, all rows pass, and the
+table, `Ran N tests` line, and `PASSED` totals agree with zero failures or
+errors. Missing or incomplete results, simulator connection errors, and
+timeouts fail the check. The mismatch has not been verified on other SDK
+versions or platforms.
+
+To test the wrapper itself without the SDK, run
+`python3 tests/test_simulator_check.py`.
 
 `(:test)` code is left out of normal builds, so it never ships in the `.prg`.
 
