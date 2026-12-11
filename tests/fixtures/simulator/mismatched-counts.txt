@@ -1,0 +1,11 @@
+Executing test samplePass...
+PASS
+
+==============================================================================
+RESULTS
+Test:                               Status:
+samplePass                          PASS
+secondPass                          PASS
+Ran 2 tests
+
+PASSED (passed=1, failed=0, errors=0)

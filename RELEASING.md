@@ -30,7 +30,10 @@ To verify signatures locally, list the key as an allowed signer:
        "$SDK/bin/monkeyc" -d enduro3 -f monkey.jungle \
          -o build/Ridgeline.prg -y ~/.garmin/developer_key.der -r
 
-   Load it in the simulator (README, *Build*) before going further.
+   Load the release build in the simulator (README, *Build*). Then build the
+   separate test PRG from the same commit and run the
+   [local simulator test check](CONTRIBUTING.md#running-the-unit-tests) before
+   going further. If the check fails, inspect the log it prints before tagging.
 
 2. **Record the checksum and size** for the notes:
 
