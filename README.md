@@ -167,6 +167,7 @@ press START → *Customize*. Changes apply immediately.
 
 - Accent colour (orange / red / green / blue / yellow / white)
 - Seconds, shown where they fit (off saves battery)
+- Seconds power saver (off by default)
 - Goal ring on/off
 - Ring tracks: steps (default), floors climbed, intensity minutes for the
   week, or battery. Each fills towards the goal set on the watch, or
@@ -183,11 +184,15 @@ press START → *Customize*. Changes apply immediately.
 - Left, middle and right columns: each shows one of heart rate, steps,
   battery, Body Battery, stress, calories, floors climbed, intensity
   minutes, or the Enduro 3's solar intensity, battery days left, next
-  sunrise/sunset and altitude (default: heart rate / steps / battery).
+  sunrise/sunset, altitude and outdoor temperature (default: heart rate /
+  steps / battery). Temperature uses Garmin's latest weather observation
+  and the watch's temperature units. Missing observations and readings
+  older than two hours show `--`.
   Sunrise/sunset needs a location from the last weather update or GPS
   activity, and shows `--` until there is one. If the row runs out of
-  room, values of 10,000 or more shorten to `12.3k`. Touch and hold a
-  column to open the watch's own widget for that metric. When the
+  room, values of 10,000 or more shorten to `12.3k`. If the smallest font
+  still cannot fit a value, the face marks it with `...` where there is room.
+  Touch and hold a column to open the watch's own widget for that metric. When the
   notification dot is visible, touch and hold anywhere on the status row
   above the date to open the watch's notifications.
 
@@ -277,6 +282,10 @@ compile the device binary.
   showing the step ring partway round. Regenerate if the layout changes.
 
 ## Battery note
+
+The battery goal ring turns red at 15% or below. Enable **Seconds power saver**
+to hide seconds during Do Not Disturb or at 15% battery or below. The face
+applies the change at its next full redraw.
 
 Seconds use a smaller font when needed to clear the time and goal ring.
 If neither font fits, seconds are hidden for that layout.

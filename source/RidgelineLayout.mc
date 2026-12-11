@@ -5,6 +5,26 @@ import Toybox.Math;
 // call it directly with a device's font metrics.
 module RidgelineLayout {
 
+    const COLUMN_FULL = 0;
+    const COLUMN_TEXT_ONLY = 1;
+    const COLUMN_TRUNCATED = 2;
+    const COLUMN_HIDDEN = 3;
+
+    function columnTextFits(center as Lang.Numeric, width as Lang.Number,
+            extraRight as Lang.Number, left as Lang.Numeric, right as Lang.Numeric) as Lang.Boolean {
+        var halfWidth = Math.ceil(width / 2.0);
+        return center - halfWidth >= left && center + halfWidth + extraRight <= right;
+    }
+
+    function columnValueFit(center as Lang.Numeric, width as Lang.Number,
+            bolt as Lang.Number, markerWidth as Lang.Number,
+            left as Lang.Numeric, right as Lang.Numeric) as Lang.Number {
+        if (columnTextFits(center, width, bolt, left, right)) { return COLUMN_FULL; }
+        if (columnTextFits(center, width, 0, left, right)) { return COLUMN_TEXT_ONLY; }
+        if (columnTextFits(center, markerWidth, 0, left, right)) { return COLUMN_TRUNCATED; }
+        return COLUMN_HIDDEN;
+    }
+
     // Furthest x right of the centre that stays inside the goal ring on every
     // row from top to bottom, or null if a row is past the ring's top or
     // bottom. The ring (radius w/2 - 5, pen 6) has its inner edge at

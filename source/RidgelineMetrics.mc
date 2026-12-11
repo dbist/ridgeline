@@ -31,7 +31,8 @@ module RidgelineMetrics {
     const BATTERY_DAYS = 9;
     const SUN_EVENT    = 10;
     const ALTITUDE     = 11;
-    const LAST_ID      = ALTITUDE;
+    const TEMPERATURE  = 12;
+    const LAST_ID      = TEMPERATURE;
 
     const SOLAR_COLOR  = 0xFFAA00;
 
@@ -39,11 +40,16 @@ module RidgelineMetrics {
     const COLUMN_DEFAULTS = [HEART_RATE, STEPS, BATTERY] as Array<Number>;
 
     const LOW_BATTERY = 0xFF0000;
+    const LOW_BATTERY_PCT = 15;
+
+    function isLowBattery(percent as Numeric) as Boolean {
+        return percent.toNumber() <= LOW_BATTERY_PCT;
+    }
 
     // Picker order: what the menu lists, top to bottom.
     function ids() as Lang.Array<Lang.Number> {
         return [HEART_RATE, STEPS, BATTERY, BODY_BATTERY, STRESS, CALORIES,
-                FLOORS, INTENSITY, SOLAR, BATTERY_DAYS, SUN_EVENT, ALTITUDE];
+                FLOORS, INTENSITY, SOLAR, BATTERY_DAYS, SUN_EVENT, ALTITUDE, TEMPERATURE];
     }
 
     function names() as Lang.Array<Lang.ResourceId> {
@@ -53,7 +59,7 @@ module RidgelineMetrics {
             Rez.Strings.MetricStress, Rez.Strings.MetricCalories,
             Rez.Strings.MetricFloors, Rez.Strings.MetricIntensity,
             Rez.Strings.MetricSolar, Rez.Strings.MetricBatteryDays,
-            Rez.Strings.MetricSunEvent, Rez.Strings.MetricAltitude
+            Rez.Strings.MetricSunEvent, Rez.Strings.MetricAltitude, Rez.Strings.MetricTemperature
         ];
     }
 
@@ -83,6 +89,10 @@ module RidgelineMetrics {
     var sunAt         as Number or Null  = null;
     var sunUntil      as Number or Null  = null;  // the cached event's time in seconds, or null
     var sun24         as Boolean or Null = null;  // is24Hour the cached text was built with
+    const WEATHER_MAX_AGE_SECS = 7200;
+    var weatherCelsius as Numeric or Null = null;
+    var weatherWhen    as Number or Null = null;
+    var weatherAt      as Number or Null = null;
 
     // A value fetched at `at` can still be used at `now`. A negative age
     // means the clock moved back (a manual change or a time sync): treat
@@ -140,7 +150,7 @@ module RidgelineMetrics {
             var battery = stats.battery;
             var pct = battery.toNumber();
             return [pct.format("%d") + "%", "BATT",
-                    (pct <= 15) ? LOW_BATTERY : white];
+                    isLowBattery(battery) ? LOW_BATTERY : white];
         }
         if (id == BODY_BATTERY) {
             var now = Time.now().value();
@@ -198,6 +208,9 @@ module RidgelineMetrics {
         if (id == ALTITUDE) {
             return [fmtRounded(altitude(settings)), "ALT", white];
         }
+        if (id == TEMPERATURE) {
+            return [temperature(settings.temperatureUnits == System.UNIT_STATUTE), "TEMP", white];
+        }
         return ["--", "", white];
     }
 
@@ -220,6 +233,7 @@ module RidgelineMetrics {
         if (id == INTENSITY)    { return Complications.COMPLICATION_TYPE_INTENSITY_MINUTES; }
         if (id == SOLAR)        { return Complications.COMPLICATION_TYPE_SOLAR_INPUT; }
         if (id == ALTITUDE)     { return Complications.COMPLICATION_TYPE_ALTITUDE; }
+        if (id == TEMPERATURE)  { return Complications.COMPLICATION_TYPE_CURRENT_WEATHER; }
         if (id == SUN_EVENT) {
             return label.equals("SET")
                 ? Complications.COMPLICATION_TYPE_SUNSET
@@ -347,6 +361,28 @@ module RidgelineMetrics {
             if (hour == 0) { hour = 12; }
         }
         return hour.format("%d") + ":" + t.min.format("%02d");
+    }
+
+    function temperature(fahrenheit as Boolean) as String {
+        var now = Time.now().value();
+        if (!isFresh(now, weatherAt)) {
+            var conditions = Weather.getCurrentConditions();
+            weatherCelsius = (conditions == null) ? null : conditions.temperature;
+            var observation = (conditions == null) ? null : conditions.observationTime;
+            weatherWhen = (observation == null) ? null : observation.value();
+            weatherAt = now;
+        }
+        return formatTemperature(weatherCelsius, weatherWhen, now, fahrenheit);
+    }
+
+    function formatTemperature(celsius as Numeric or Null, observed as Number or Null,
+            now as Number, fahrenheit as Boolean) as String {
+        if (celsius == null || observed == null || observed > now ||
+                now - observed > WEATHER_MAX_AGE_SECS) {
+            return "--";
+        }
+        var degrees = fahrenheit ? (celsius * 1.8) + 32 : celsius;
+        return fmtRounded(degrees) + "°";
     }
 
     // Altitude in the watch's elevation units: metres, or feet for statute.

@@ -2,6 +2,23 @@ import Toybox.ActivityMonitor;
 import Toybox.Lang;
 import Toybox.Test;
 
+(:test)
+function temperatureRespectsUnitsAndObservationAge(logger as Test.Logger) as Lang.Boolean {
+    return RidgelineMetrics.formatTemperature(22.4, 10000, 10000, true).equals("72°") &&
+        RidgelineMetrics.formatTemperature(-3.6, 5200, 10000, false).equals("-4°") &&
+        RidgelineMetrics.formatTemperature(22, 2800, 10000, false).equals("22°") &&
+        RidgelineMetrics.formatTemperature(22, 2799, 10000, false).equals("--") &&
+        RidgelineMetrics.formatTemperature(null, 10000, 10000, false).equals("--") &&
+        RidgelineMetrics.formatTemperature(22, null, 10000, false).equals("--") &&
+        RidgelineMetrics.formatTemperature(22, 10001, 10000, false).equals("--");
+}
+
+(:test)
+function lowBatteryMatchesDisplayedPercentage(logger as Test.Logger) as Lang.Boolean {
+    return RidgelineMetrics.isLowBattery(0.8) && RidgelineMetrics.isLowBattery(15) &&
+        !RidgelineMetrics.isLowBattery(16);
+}
+
 // Cache freshness for the per-minute metric reads (issue #54). (:test) code
 // is left out of normal builds; see CONTRIBUTING.md, "Running the unit tests".
 

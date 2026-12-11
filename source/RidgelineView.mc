@@ -63,6 +63,7 @@ class RidgelineView extends WatchUi.WatchFace {
     hidden var mSecsFont as Graphics.FontType = Graphics.FONT_TINY;
     hidden var mAccent    as Number = 0xFF5500;
     hidden var mShowSecs  as Boolean = true;
+    hidden var mSaveSecondsPower as Boolean = false;
     hidden var mShowRing  as Boolean = true;
     hidden var mShowStatus as Boolean = true;
     hidden var mRingSource as Number = RidgelineRing.STEPS;
@@ -130,6 +131,7 @@ class RidgelineView extends WatchUi.WatchFace {
     function loadSettings() as Void {
         mAccent   = ridgelineAccentColor();
         mShowSecs = getSetting("ShowSeconds", true) as Boolean;
+        mSaveSecondsPower = getSetting("SaveSecondsPower", false) as Boolean;
         mShowRing = getSetting("ShowGoalRing", true) as Boolean;
         mShowStatus = getSetting("ShowStatusIcons", true) as Boolean;
         mShowMoveBar = getSetting("ShowMoveBar", true) as Boolean;
@@ -194,7 +196,8 @@ class RidgelineView extends WatchUi.WatchFace {
 
         if (mShowRing) {
             var p = ringProgress(info, stats);
-            drawRing(dc, p[0], p[1]);
+            drawRing(dc, p[0], p[1],
+                mRingSource == RidgelineRing.BATTERY && RidgelineMetrics.isLowBattery(stats.battery));
         }
         if (mShowMoveBar) {
             drawMoveBar(dc, info);
@@ -203,7 +206,8 @@ class RidgelineView extends WatchUi.WatchFace {
         drawDate(dc);
         drawTime(dc);
         mSecsBox = null;
-        if (mShowSecs) {
+        if (ridgelineSecondsVisible(mShowSecs, mSaveSecondsPower,
+                settings.doNotDisturb == true, RidgelineMetrics.isLowBattery(stats.battery))) {
             var box = mSecsLayout as Lang.Array<Lang.Number or Lang.Boolean>;
             // With the wrist down, seconds only stay if onPartialUpdate can
             // keep them current. Both power modes need a box clear of the
@@ -285,13 +289,15 @@ class RidgelineView extends WatchUi.WatchFace {
             RidgelineRing.goalOr(info.stepGoal, RidgelineRing.STEP_GOAL));
     }
 
-    hidden function drawRing(dc as Dc, value as Number, goal as Number) as Void {
+    hidden function drawRing(dc as Dc, value as Number, goal as Number,
+            lowBattery as Boolean) as Void {
         var cx      = mCx;
         var cy      = mCy;
         var radius  = (mW / 2) - 5;
 
         dc.setPenWidth(2);
-        dc.setColor(DIM_COLOR, Graphics.COLOR_TRANSPARENT);
+        var trackColor = (lowBattery && value == 0) ? RidgelineMetrics.LOW_BATTERY : DIM_COLOR;
+        dc.setColor(trackColor, Graphics.COLOR_TRANSPARENT);
         dc.drawCircle(cx, cy, radius);
         dc.setPenWidth(6);
 
@@ -311,7 +317,8 @@ class RidgelineView extends WatchUi.WatchFace {
         }
 
         // 90 degrees is 12 o'clock; sweep clockwise.
-        dc.setColor(ringColor(lap), Graphics.COLOR_TRANSPARENT);
+        var color = (lap == 0 && lowBattery) ? RidgelineMetrics.LOW_BATTERY : ringColor(lap);
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
         dc.drawArc(cx, cy, radius, Graphics.ARC_CLOCKWISE, 90, RidgelineRing.endAngle(sweep));
     }
 
@@ -491,8 +498,7 @@ class RidgelineView extends WatchUi.WatchFace {
             cols.add(m);
         }
 
-        // Try full values, then 10,000+ as "12.3k", then those in the label
-        // font. The last pass is drawn even if it is still tight.
+        // Try full values, compact values, then compact values in the label font.
         var passes = [[0, valueFont], [3, valueFont], [3, labelFont]];
         var places = null;
         var font   = valueFont;
@@ -500,7 +506,10 @@ class RidgelineView extends WatchUi.WatchFace {
             var pass = passes[k] as Lang.Array;
             font = pass[1] as Graphics.FontType;
             places = placeColumns(dc, cols, xs, w, h, valueY, labelY,
-                pass[0] as Lang.Number, font, labelFont, k == passes.size() - 1);
+                pass[0] as Lang.Number, font, labelFont);
+        }
+        if (places == null) {
+            places = fitOverflowColumns(dc, cols, xs, font, labelFont);
         }
 
         // Hold targets span the value and label lines. Neighbouring boxes
@@ -521,9 +530,9 @@ class RidgelineView extends WatchUi.WatchFace {
             var m = cols[i];
             var p = (places as Lang.Array)[i] as Lang.Array;
             var x = p[0] as Numeric;
-            drawColumn(dc, x, valueY, labelY, p[1] as String, m[1] as String,
+            drawColumn(dc, x, valueY, labelY, p[1] as String, p[2] as String,
                 m[2] as Number, font, labelFont);
-            if (m[4] == true) {
+            if (p[3] == true) {
                 var textW = dc.getTextWidthInPixels(p[1] as Lang.String, font);
                 var fontH = metricFontH(font);
                 drawChargingBolt(dc, x + (textW / 2) + (fontH * 0.1), valueY, fontH);
@@ -587,12 +596,11 @@ class RidgelineView extends WatchUi.WatchFace {
     // Positions each column using value text index textIdx (0 full, 3
     // compact) of a RidgelineMetrics.read() result. An outer column moves
     // inward until both its value and its label fit inside the ring. Returns
-    // [[x, valueText], ...], or null if neighbours (whichever of value or
-    // label is wider) come within a space of each other, unless force.
+    // [x, value, label, showBolt] per column, or null on a collision.
     hidden function placeColumns(dc as Dc, cols as Array<Array>, xs as Array<Float>,
             w as Number, h as Number, valueY as Float, labelY as Float,
             textIdx as Lang.Number, valueFont as Graphics.FontType,
-            labelFont as Graphics.FontType, force as Lang.Boolean) as Array or Null {
+            labelFont as Graphics.FontType) as Array or Null {
         var valueBase = valueY + (metricFontH(valueFont) / 2)
             - Graphics.getFontDescent(valueFont);
         var labelBase = labelY + (mXtinyH / 2)
@@ -607,34 +615,72 @@ class RidgelineView extends WatchUi.WatchFace {
         var prevRight = null as Numeric or Null;
         for (var i = 0; i <= last; i++) {
             var m    = cols[i];
-            var text = m[textIdx] as Lang.String;
+            var text = (textIdx < 0) ? "" : (m[textIdx] as Lang.String);
             var valW = dc.getTextWidthInPixels(text, valueFont);
-            var lblW = dc.getTextWidthInPixels(m[1] as Lang.String, labelFont);
+            var label = m[1] as Lang.String;
+            var lblW = dc.getTextWidthInPixels(label, labelFont);
             var colW = (lblW > valW) ? lblW : valW;
             // Extent left and right of x; a charging bolt only adds on the right.
-            var bolt   = (m[4] == true) ? boltWidth(metricFontH(valueFont)) : 0;
-            var leftE  = colW / 2;
-            var rightE = colW / 2;
-            if ((valW / 2) + bolt > rightE) { rightE = (valW / 2) + bolt; }
+            var bolt   = (textIdx >= 0 && m[4] == true) ? boltWidth(metricFontH(valueFont)) : 0;
+            var leftE  = Math.ceil(colW / 2.0);
+            var rightE = Math.ceil(valW / 2.0) + bolt;
+            if (leftE > rightE) { rightE = leftE; }
 
             var x = xs[i] as Numeric;
             if (i == 0) {
-                var minX = cx - valueHalf + (valW / 2);
-                var minL = cx - labelHalf + (lblW / 2);
+                var minX = cx - valueHalf + Math.ceil(valW / 2.0);
+                var minL = cx - labelHalf + Math.ceil(lblW / 2.0);
                 if (minL > minX) { minX = minL; }
                 if (x < minX) { x = minX; }
             } else if (i == last) {
-                var maxX = cx + valueHalf - (valW / 2) - bolt;
-                var maxL = cx + labelHalf - (lblW / 2);
+                var maxX = cx + valueHalf - Math.ceil(valW / 2.0) - bolt;
+                var maxL = cx + labelHalf - Math.ceil(lblW / 2.0);
                 if (maxL < maxX) { maxX = maxL; }
                 if (x > maxX) { x = maxX; }
             }
 
-            if (!force && prevRight != null && x - leftE < prevRight + gap) {
+            if (!RidgelineLayout.columnTextFits(x, valW, bolt, cx - valueHalf, cx + valueHalf) ||
+                    !RidgelineLayout.columnTextFits(x, lblW, 0, cx - labelHalf, cx + labelHalf) ||
+                    (prevRight != null && x - leftE < prevRight + gap)) {
                 return null;
             }
             prevRight = x + rightE;
-            places.add([x, text]);
+            places.add([x, text, label, bolt > 0]);
+        }
+        return places;
+    }
+
+    hidden function fitOverflowColumns(dc as Dc, cols as Array<Array>, xs as Array<Float>,
+            font as Graphics.FontType, labelFont as Graphics.FontType) as Array {
+        var labels = placeColumns(dc, cols, xs, mW, mH, mValueY, mLabelY, -1, font, labelFont);
+        var centers = [] as Array<Numeric>;
+        var last = cols.size() - 1;
+        for (var i = 0; i <= last; i++) {
+            centers.add((labels == null) ? xs[i] : ((labels[i] as Array)[0] as Numeric));
+        }
+
+        var baseline = mValueY + (metricFontH(font) / 2) - Graphics.getFontDescent(font);
+        var halfWidth = ringHalfWidth(mW, mH, baseline);
+        var ringLeft = mCx - halfWidth;
+        var ringRight = mCx + halfWidth;
+        var pad = (dc.getTextWidthInPixels(" ", labelFont) / 2.0) + 1;
+        var places = [];
+        for (var i = 0; i <= last; i++) {
+            var center = centers[i];
+            var left = (i == 0) ? ringLeft : (centers[i - 1] + center) / 2.0 + pad;
+            var right = (i == last) ? ringRight : (center + centers[i + 1]) / 2.0 - pad;
+            if (left < ringLeft) { left = ringLeft; }
+            if (right > ringRight) { right = ringRight; }
+            var metric = cols[i];
+            var text = metric[3] as String;
+            var width = dc.getTextWidthInPixels(text, font);
+            var bolt = (metric[4] == true) ? boltWidth(metricFontH(font)) : 0;
+            var fit = RidgelineLayout.columnValueFit(center, width, bolt,
+                dc.getTextWidthInPixels("...", font), left, right);
+            if (fit == RidgelineLayout.COLUMN_TRUNCATED) { text = "..."; }
+            if (fit == RidgelineLayout.COLUMN_HIDDEN) { text = ""; }
+            places.add([center, text, (labels == null) ? "" : metric[1],
+                bolt > 0 && fit == RidgelineLayout.COLUMN_FULL]);
         }
         return places;
     }

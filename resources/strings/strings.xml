@@ -31,4 +31,6 @@
     <string id="MetricBatteryDays">Battery days left</string>
     <string id="MetricSunEvent">Next sunrise/sunset</string>
     <string id="MetricAltitude">Altitude</string>
+    <string id="MetricTemperature">Temperature</string>
+    <string id="SaveSecondsPowerTitle">Seconds power saver</string>
 </strings>
