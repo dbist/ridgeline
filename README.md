@@ -166,7 +166,7 @@ Editable on the watch: hold **UP/MENU** → *Watch Face* → **Ridgeline** →
 press START → *Customize*. Changes apply immediately.
 
 - Accent colour (orange / red / green / blue / yellow / white)
-- Seconds, kept on with the wrist down (off saves battery)
+- Seconds, shown where they fit (off saves battery)
 - Goal ring on/off
 - Ring tracks: steps (default), floors climbed, intensity minutes for the
   week, or battery. Each fills towards the goal set on the watch, or
@@ -272,7 +272,9 @@ compile the device binary.
 
 ## Battery note
 
-Seconds force a 1 Hz full redraw while the wrist is raised. With the wrist
+Seconds use a smaller font when needed to clear the time and goal ring.
+If neither font fits, seconds are hidden for that layout.
+With seconds enabled, the watch can request a 1 Hz full redraw while the wrist is raised. With the wrist
 down the face redraws once a minute, and `onPartialUpdate` repaints only the
 small seconds box every second, within the power budget the watch allows a
 watch face. If the watch reports that budget exceeded, partial updates stop:

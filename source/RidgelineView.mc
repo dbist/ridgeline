@@ -59,7 +59,8 @@ class RidgelineView extends WatchUi.WatchFace {
     // run; mPartialOk stays false once the power budget is exceeded.
     hidden var mSecsBox   as Array<Number or Boolean> or Null = null;
     hidden var mPartialOk as Boolean = true;
-    hidden var mSecsW     as Number or Null = null;
+    hidden var mSecsW     as Array<Number> or Null = null;
+    hidden var mSecsFont as Graphics.FontType = Graphics.FONT_TINY;
     hidden var mAccent    as Number = 0xFF5500;
     hidden var mShowSecs  as Boolean = true;
     hidden var mShowRing  as Boolean = true;
@@ -135,6 +136,8 @@ class RidgelineView extends WatchUi.WatchFace {
         // Validated the same way as the settings menu, so the menu names
         // what is on screen (issue #64).
         mRingSource = ridgelineRingSource();
+        mMinuteKey = -1;
+        mSecsBox = null;
         mColumns = [] as Array<Number>;
         for (var i = 0; i < RidgelineMetrics.COLUMN_KEYS.size(); i++) {
             mColumns.add(ridgelineColumnMetric(i));
@@ -203,10 +206,10 @@ class RidgelineView extends WatchUi.WatchFace {
         if (mShowSecs) {
             var box = mSecsLayout as Lang.Array<Lang.Number or Lang.Boolean>;
             // With the wrist down, seconds only stay if onPartialUpdate can
-            // keep them current, and that needs a box clear of the digits:
-            // the partial update wipes the box before redrawing.
+            // keep them current. Both power modes need a box clear of the
+            // digits and any visible goal ring.
             var refreshable = canPartialUpdate() && (box[4] as Boolean);
-            if (!mLowPower || refreshable) {
+            if ((box[4] as Boolean) && (!mLowPower || refreshable)) {
                 drawSeconds(dc, box, clock.sec);
             }
             if (refreshable) {
@@ -400,43 +403,33 @@ class RidgelineView extends WatchUi.WatchFace {
         mMerY    = y;
     }
 
-    // Seconds sit in the lower right of the time block, not beneath it. On a
-    // 280px screen the time font is 107px tall and the metric rows start at
-    // 0.73*h, leaving ~15px of clear space below the digits -- smaller than
-    // FONT_XTINY. There is no font that fits there, so the seconds go beside
-    // the time instead.
-    //
-    // Returns [x, top, width, height, clearOfDigits]. The width is that of
-    // the widest two-digit pair, so the box is stable across the minute and
-    // big enough for onPartialUpdate to wipe any previous value. The box is
-    // clear of the digits unless a wide time pushed it back over them.
+    // Keep a stable box for every possible second. Try a smaller font if
+    // the standard one touches the time or ring; if neither fits, omit it.
     hidden function secondsBox(dc as Dc, rightX as Numeric, baseY as Numeric,
             timeH as Number) as Array<Number or Boolean> {
-        var w     = mW;
-        var font  = Graphics.FONT_TINY;
         if (mSecsW == null) {
-            // Measure whole pairs ("00".."99"), not twice one digit: integer
-            // widths can round a pair a pixel wider. +1 for anti-aliasing.
-            var widest = 0;
-            for (var d = 0; d <= 9; d++) {
-                var pw = dc.getTextWidthInPixels(d.toString() + d.toString(), font);
-                if (pw > widest) { widest = pw; }
-            }
-            mSecsW = widest + 1;
+            mSecsW = [measureSeconds(dc, Graphics.FONT_TINY),
+                measureSeconds(dc, Graphics.FONT_XTINY)];
         }
-        var secsW = mSecsW as Lang.Number;
-        var secsH = mTinyH;
-
-        // Bottom-align against the digits rather than centring on them.
-        var y = baseY + (timeH / 2) - (secsH / 2) - 6;
-
-        var x = rightX + 6;
-        if (x + secsW > w - 8) {
-            x = w - 8 - secsW;
+        var widths = mSecsW as Array<Number>;
+        mSecsFont = Graphics.FONT_TINY;
+        var box = RidgelineLayout.secondsBox(mW, mCy, rightX, baseY, timeH,
+            widths[0], mTinyH, mShowRing);
+        if (box[4] as Boolean) {
+            return box;
         }
+        mSecsFont = Graphics.FONT_XTINY;
+        return RidgelineLayout.secondsBox(mW, mCy, rightX, baseY, timeH,
+            widths[1], mXtinyH, mShowRing);
+    }
 
-        return [ x.toNumber(), (y - (secsH / 2)).toNumber(), secsW, secsH,
-                 x >= rightX + 2 ] as Array<Number or Boolean>;
+    hidden function measureSeconds(dc as Dc, font as Graphics.FontType) as Number {
+        var widest = 0;
+        for (var sec = 0; sec < 60; sec++) {
+            var width = dc.getTextWidthInPixels(sec.format("%02d"), font);
+            if (width > widest) { widest = width; }
+        }
+        return widest + 1; // room for antialiasing
     }
 
     hidden function drawSeconds(dc as Dc, box as Lang.Array<Lang.Number or Lang.Boolean>,
@@ -444,7 +437,7 @@ class RidgelineView extends WatchUi.WatchFace {
         var secs = sec.format("%02d");
         dc.setColor(mAccent, Graphics.COLOR_TRANSPARENT);
         dc.drawText(box[0] as Number, (box[1] as Number) + ((box[3] as Number) / 2),
-            Graphics.FONT_TINY, secs,
+            mSecsFont, secs,
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 

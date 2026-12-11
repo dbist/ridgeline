@@ -1,0 +1,8 @@
+
+==============================================================================
+RESULTS
+Test:                               Status:
+sampleFail                          FAIL
+Ran 1 test
+
+FAILED (passed=0, failed=1, errors=0)
