@@ -18,7 +18,7 @@ device whose files are missing.
 
 `(:test)` cases live in `source/*Tests.mc`: the goal-ring maths in
 `RidgelineRingTests.mc`, seconds geometry in `RidgelineLayoutTests.mc`, the metric caches and sunrise/sunset lookup in
-`RidgelineMetricsTests.mc`, and the settings reader in
+`RidgelineMetricsTests.mc`, and the settings reader and Reset to defaults in
 `RidgelineSettingsTests.mc`. They run in the simulator, not in CI. With
 `SDK` set as in the README's *Build* section:
 
@@ -44,6 +44,9 @@ versions or platforms.
 
 To test the wrapper itself without the SDK, run
 `python3 tests/test_simulator_check.py`.
+`python3 tests/test_check_resources.py` checks that
+`scripts/check-resources.sh` catches reset defaults drifting from
+`resources/properties.xml`.
 
 `(:test)` code is left out of normal builds, so it never ships in the `.prg`.
 

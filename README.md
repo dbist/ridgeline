@@ -197,6 +197,10 @@ press START → *Customize*. Changes apply immediately.
   Touch and hold a column to open the watch's own widget for that metric. When the
   notification dot is visible, touch and hold anywhere on the status row
   above the date to open the watch's notifications.
+- Reset to defaults, at the bottom of the menu, asks *Reset all settings?*
+  first. Confirming puts every setting above back to its default from
+  `resources/properties.xml`, redraws the face and updates the menu in place;
+  cancelling or pressing back changes nothing.
 
 The ring fills in the accent colour until you reach the goal. Past the
 goal, each further multiple of it is a lap in its own colour — light green,
@@ -268,14 +272,14 @@ compile the device binary.
   can be unit tested.
 - `source/RidgelineLayout.mc` — where the seconds go beside the time, kept
   free of drawing so it can be unit tested.
-- `source/RidgelineSettings.mc` — the on-watch settings menu and the shared
-  settings reader.
+- `source/RidgelineSettings.mc` — the on-watch settings menu, the shared
+  settings reader and the defaults Reset to defaults writes.
 - `source/*Tests.mc` — `(:test)` cases; see CONTRIBUTING.md.
-- `scripts/check-resources.sh` — cross-checks resource ids, setting keys and
-  list values without the SDK.
+- `scripts/check-resources.sh` — cross-checks resource ids, setting keys,
+  list values and reset defaults without the SDK.
 - `scripts/check-simulator-tests.py` — runs the `(:test)` build in the
   simulator and judges it by the results summary; see CONTRIBUTING.md.
-- `tests/` — the script's own tests and sample simulator output; they need
+- `tests/` — the scripts' own tests and sample simulator output; they need
   no SDK.
 - `manifest.xml` — app id, target devices, permissions.
 - `resources/` — strings, settings, launcher icon.
@@ -308,12 +312,16 @@ minutes, so a PR is checked once it merges. It covers:
 
 - XML and SVG well-formedness;
 - `scripts/check-resources.sh`: strings, properties, setting keys,
-  drawables and settings list values agree with the source;
+  drawables and settings list values agree with the source, and Reset to
+  defaults restores every property in `resources/properties.xml` to its
+  declared default;
 - a guard against key material or build output being committed;
 - relative-link validation across the Markdown;
 - that the application id is not the scaffold placeholder;
 - that `manifest.xml` declares exactly the products this README claims;
-- the unit tests of `scripts/check-simulator-tests.py` (`tests/`).
+- the unit tests in `tests/`: of `scripts/check-simulator-tests.py`, and
+  that `scripts/check-resources.sh` catches reset defaults drifting from
+  `resources/properties.xml`.
 
 There is deliberately **no automated device build**. The Connect IQ SDK ships
 no device definitions — they are a separate, authenticated download — so

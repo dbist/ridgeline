@@ -118,13 +118,14 @@ settings_list() {
 }
 
 # Elements of the array returned by function $3 in module $2 of file $1, one
-# per line, with any "Rez.Strings." prefix dropped.
+# per line, with any "Rez.Strings." prefix dropped. The literal may end in a
+# cast ("] as Array<...>;").
 source_array() {
     awk -v mod="$2" -v fn="$3" '
         $0 ~ "^module " mod "[ {]" { inmod = 1; next }
         /^(module|class|function) / { inmod = 0 }
         inmod && $0 ~ "function " fn "\\(" { on = 1; next }
-        on { buf = buf " " $0; if ($0 ~ /\];/) { exit } }
+        on { buf = buf " " $0; if ($0 ~ /\]( +as [^;]*)?;/) { exit } }
         END {
             sub(/^[^[]*\[/, "", buf); sub(/\].*$/, "", buf)
             n = split(buf, parts, ",")
@@ -212,6 +213,65 @@ list_sources=(
         esac
     done
 } > "$tmp/out_lists"
+
+# --- reset defaults --------------------------------------------------------
+# Reset to defaults (issue #100) writes RidgelineDefaults.keys()/values(). They
+# must name every property in properties.xml exactly once, each with its
+# declared default, or a reset would skip a setting or restore the wrong value.
+DEFAULTS_FILE=source/RidgelineSettings.mc
+
+# "key value" per <property>, numbers as decimal. Assumes one <property> per
+# line, as in resources/ today.
+awk '/<property / {
+        id = $0; sub(/.*id="/, "", id); sub(/".*/, "", id)
+        type = ""
+        if (match($0, /type="[^"]+"/)) { type = substr($0, RSTART + 6, RLENGTH - 7) }
+        v = ""
+        if (match($0, />[^<]*</)) { v = substr($0, RSTART + 1, RLENGTH - 2) }
+        print id, type, v
+    }' "$PROPERTIES" | while read -r key type value; do
+    if [ "$type" = number ] && [[ $value =~ ^(0x[0-9A-Fa-f]+|[0-9]+)$ ]]; then
+        echo "$key $((value))"
+    else
+        echo "$key $value"
+    fi
+done | LC_ALL=C sort -k1,1 > "$tmp/defaults_xml"
+
+source_array "$DEFAULTS_FILE" RidgelineDefaults keys | tr -d '"' > "$tmp/reset_keys"
+source_array "$DEFAULTS_FILE" RidgelineDefaults values | while read -r t; do
+    case "$t" in
+        true|false) echo "$t" ;;
+        *) const_value "$t" "$DEFAULTS_FILE" ;;
+    esac
+done > "$tmp/reset_values"
+
+{
+    nkeys=$(wc -l < "$tmp/reset_keys" | tr -d ' ')
+    nvalues=$(wc -l < "$tmp/reset_values" | tr -d ' ')
+    if [ "$nkeys" -eq 0 ] || [ "$nvalues" -eq 0 ]; then
+        echo "reset defaults: could not read RidgelineDefaults.keys()/values() in $DEFAULTS_FILE"
+    elif [ "$nkeys" -ne "$nvalues" ]; then
+        echo "reset defaults: RidgelineDefaults.keys() has $nkeys entries but values() has $nvalues in $DEFAULTS_FILE"
+    else
+        sort "$tmp/reset_keys" | uniq -d | while read -r key; do
+            echo "reset defaults: \"$key\" is listed more than once in RidgelineDefaults.keys()"
+        done
+        paste -d' ' "$tmp/reset_keys" "$tmp/reset_values" | LC_ALL=C sort -k1,1 > "$tmp/defaults_src"
+        cut -d' ' -f1 "$tmp/defaults_xml" > "$tmp/defaults_xml_keys"
+        sort -u "$tmp/reset_keys" > "$tmp/defaults_src_keys"
+        comm -23 "$tmp/defaults_xml_keys" "$tmp/defaults_src_keys" | while read -r key; do
+            echo "reset defaults: <property id=\"$key\"> in $PROPERTIES is missing from RidgelineDefaults in $DEFAULTS_FILE, so Reset to defaults would not restore it"
+        done
+        comm -13 "$tmp/defaults_xml_keys" "$tmp/defaults_src_keys" | while read -r key; do
+            echo "reset defaults: \"$key\" in RidgelineDefaults has no <property id=\"$key\"> in $PROPERTIES"
+        done
+        LC_ALL=C join "$tmp/defaults_xml" "$tmp/defaults_src" | while read -r key want got; do
+            if [ "$want" != "$got" ]; then
+                echo "reset defaults: $key resets to $got but its default in $PROPERTIES is $want"
+            fi
+        done
+    fi
+} > "$tmp/out_reset_defaults"
 
 # --- drawables -------------------------------------------------------------
 ids bitmap "$DRAWABLES" > "$tmp/drawables"

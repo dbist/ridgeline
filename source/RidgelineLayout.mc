@@ -44,6 +44,20 @@ module RidgelineLayout {
         return (w / 2) + Math.sqrt((inner * inner) - (dy * dy));
     }
 
+    // Right edge of the AM/PM label. The clamp is the ring chord at the
+    // label's top edge only (a zero-height span: the old inline maths never
+    // looked at the glyph bottom), and it applies whether or not the goal
+    // ring is drawn, because the round bezel clips at a similar radius.
+    // Outside the ring, the label falls back to the screen edge (w - 8).
+    function meridiemRight(w as Lang.Number, cy as Lang.Numeric,
+            top as Lang.Numeric) as Lang.Numeric {
+        var chord = ringRight(w, cy, top, top);
+        if (chord == null) {
+            return w - 8;
+        }
+        return chord as Lang.Numeric;
+    }
+
     // Seconds sit in the lower right of the time block, bottom-aligned
     // against the digits, starting 6px right of the time text (rightX) and
     // kept inside the square screen (w - 8). Returns [x, top, width, height,
