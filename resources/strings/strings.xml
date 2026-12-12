@@ -33,4 +33,10 @@
     <string id="MetricAltitude">Altitude</string>
     <string id="MetricTemperature">Temperature</string>
     <string id="SaveSecondsPowerTitle">Seconds power saver</string>
+    <string id="DateFormatTitle">Date format</string>
+    <string id="DateFormatWeekdayDayMonth">Weekday day month</string>
+    <string id="DateFormatMonthDay">Month day</string>
+    <string id="DateFormatDayMonth">Day month</string>
+    <string id="ResetDefaultsTitle">Reset to defaults</string>
+    <string id="ResetDefaultsConfirm">Reset all settings?</string>
 </strings>

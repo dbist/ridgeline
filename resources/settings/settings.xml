@@ -18,6 +18,14 @@
         <settingConfig type="boolean"/>
     </setting>
 
+    <setting propertyKey="@Properties.DateFormat" title="@Strings.DateFormatTitle">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.DateFormatWeekdayDayMonth</listEntry>
+            <listEntry value="1">@Strings.DateFormatMonthDay</listEntry>
+            <listEntry value="2">@Strings.DateFormatDayMonth</listEntry>
+        </settingConfig>
+    </setting>
+
     <setting propertyKey="@Properties.ShowGoalRing" title="@Strings.ShowGoalRingTitle">
         <settingConfig type="boolean"/>
     </setting>

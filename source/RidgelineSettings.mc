@@ -40,23 +40,59 @@ module RidgelineRingSources {
     }
 }
 
+// What Reset to defaults writes (issue #100): every property in
+// resources/properties.xml, each with its declared default, as parallel lists.
+// scripts/check-resources.sh fails if the two drift apart, so a new property
+// cannot be left out of a reset.
+module RidgelineDefaults {
+    function keys() as Lang.Array<Lang.String> {
+        return [
+            "AccentColor", "ShowSeconds", "SaveSecondsPower", "ShowGoalRing",
+            "RingSource", "ShowStatusIcons", "ShowMoveBar",
+            "LeftMetric", "MiddleMetric", "RightMetric",
+            "DateFormat"
+        ];
+    }
+
+    function values() as Lang.Array<Lang.Number or Lang.Boolean> {
+        return [
+            0xFF5500, true, false, true,
+            RidgelineRing.STEPS, true, true,
+            RidgelineMetrics.HEART_RATE, RidgelineMetrics.STEPS, RidgelineMetrics.BATTERY,
+            RidgelineDateFormat.DEFAULT
+        ] as Lang.Array<Lang.Number or Lang.Boolean>;
+    }
+}
+
+// Writes every default, then reloads the face once. Garmin has no reset-all
+// for Application.Properties, and Storage is left alone.
+function ridgelineResetSettings() as Void {
+    var keys = RidgelineDefaults.keys();
+    var values = RidgelineDefaults.values();
+    for (var i = 0; i < keys.size(); i++) {
+        Application.Properties.setValue(keys[i], values[i]);
+    }
+    Application.getApp().onSettingsChanged();
+}
+
 function ridgelineSetProperty(key as String, value as Properties.ValueType) as Void {
     Application.Properties.setValue(key, value);
     // Same path as a Garmin Connect change: reload into the view and redraw.
     Application.getApp().onSettingsChanged();
 }
 
-// The one reader for settings, shared by the view and this menu so both
-// always agree on the value in effect (issue #64).
+function ridgelineReadProperty(key as String) as Properties.ValueType or Null {
+    try {
+        return Application.Properties.getValue(key);
+    } catch (e) {
+        return null;
+    }
+}
+
+// The view and menu use the same settings readers (issue #64).
 function ridgelineGetProperty(key as String,
         fallback as Properties.ValueType) as Properties.ValueType {
-    var value = null as Properties.ValueType or Null;
-    try {
-        value = Application.Properties.getValue(key);
-    } catch (e) {
-        value = null;
-    }
-    return ridgelineCoerceSetting(value, fallback);
+    return ridgelineCoerceSetting(ridgelineReadProperty(key), fallback);
 }
 
 // Properties can arrive as the wrong type, and a non-Number accent
@@ -87,6 +123,11 @@ function ridgelineRingSource() as Lang.Number {
     var source = ridgelineGetProperty("RingSource", RidgelineRing.STEPS);
     return RidgelineRing.isValidSource(source)
         ? (source as Lang.Number) : RidgelineRing.STEPS;
+}
+
+function ridgelineDateFormat() as Lang.Number {
+    // Validate the stored value at its original precision.
+    return RidgelineDateFormat.orDefault(ridgelineReadProperty("DateFormat"));
 }
 
 // Pure part of ridgelineAccentColor: an accent that is not one of the listed
@@ -129,46 +170,111 @@ class RidgelineSettingsMenu extends WatchUi.Menu2 {
     function initialize() {
         Menu2.initialize({ :title => Rez.Strings.AppName });
 
-        var accent = ridgelineAccentColor();
         Menu2.addItem(new WatchUi.MenuItem(
-            Rez.Strings.AccentColorTitle, RidgelineColors.nameOf(accent),
-            :accent, null));
+            Rez.Strings.AccentColorTitle, subLabelOf(:accent), :accent, null));
 
         Menu2.addItem(new WatchUi.ToggleMenuItem(
-            Rez.Strings.ShowSecondsTitle, null, :seconds,
-            true.equals(ridgelineGetProperty("ShowSeconds", true)), null));
+            Rez.Strings.ShowSecondsTitle, null, :seconds, isOn(:seconds), null));
 
         Menu2.addItem(new WatchUi.ToggleMenuItem(
             Rez.Strings.SaveSecondsPowerTitle, null, :secondsPower,
-            true.equals(ridgelineGetProperty("SaveSecondsPower", false)), null));
+            isOn(:secondsPower), null));
 
-        Menu2.addItem(new WatchUi.ToggleMenuItem(
-            Rez.Strings.ShowGoalRingTitle, null, :ring,
-            true.equals(ridgelineGetProperty("ShowGoalRing", true)), null));
-
-        var source = ridgelineRingSource();
         Menu2.addItem(new WatchUi.MenuItem(
-            Rez.Strings.RingSourceTitle,
-            ridgelineNameOf(RidgelineRingSources.names(), RidgelineRingSources.values(), source),
-            :ringSource, null));
+            Rez.Strings.DateFormatTitle, subLabelOf(:dateFormat), :dateFormat, null));
 
         Menu2.addItem(new WatchUi.ToggleMenuItem(
-            Rez.Strings.ShowStatusIconsTitle, null, :status,
-            true.equals(ridgelineGetProperty("ShowStatusIcons", true)), null));
+            Rez.Strings.ShowGoalRingTitle, null, :ring, isOn(:ring), null));
+
+        Menu2.addItem(new WatchUi.MenuItem(
+            Rez.Strings.RingSourceTitle, subLabelOf(:ringSource), :ringSource, null));
 
         Menu2.addItem(new WatchUi.ToggleMenuItem(
-            Rez.Strings.ShowMoveBarTitle, null, :moveBar,
-            true.equals(ridgelineGetProperty("ShowMoveBar", true)), null));
+            Rez.Strings.ShowStatusIconsTitle, null, :status, isOn(:status), null));
+
+        Menu2.addItem(new WatchUi.ToggleMenuItem(
+            Rez.Strings.ShowMoveBarTitle, null, :moveBar, isOn(:moveBar), null));
 
         // One item per metric column (issue #20); ids are the property keys.
         var keys   = RidgelineMetrics.COLUMN_KEYS;
         var titles = RidgelineMetrics.columnTitles();
         for (var i = 0; i < keys.size(); i++) {
-            var current = ridgelineColumnMetric(i);
-            Menu2.addItem(new WatchUi.MenuItem(titles[i],
-                ridgelineNameOf(RidgelineMetrics.names(), RidgelineMetrics.ids(), current),
+            Menu2.addItem(new WatchUi.MenuItem(titles[i], subLabelOf(keys[i]),
                 keys[i], null));
         }
+
+        // Last, so it is not hit while scrolling to a setting (issue #100).
+        Menu2.addItem(new WatchUi.MenuItem(
+            Rez.Strings.ResetDefaultsTitle, null, :reset, null));
+    }
+
+    // Re-reads every row after Reset to defaults. A changed item only reaches
+    // the native menu through updateItem, as in RidgelinePickerDelegate.
+    function refresh() as Void {
+        var ids = [:accent, :seconds, :secondsPower, :dateFormat, :ring,
+                   :ringSource, :status, :moveBar] as Array<Symbol>;
+        for (var i = 0; i < ids.size(); i++) {
+            refreshRow(ids[i]);
+        }
+        var keys = RidgelineMetrics.COLUMN_KEYS;
+        for (var i = 0; i < keys.size(); i++) {
+            refreshRow(keys[i]);
+        }
+        WatchUi.requestUpdate();
+    }
+
+    hidden function refreshRow(id as Object) as Void {
+        var index = findItemById(id);
+        if (index < 0) {
+            return;
+        }
+        var item = getItem(index);
+        if (item == null) {
+            return;
+        }
+        if (item instanceof WatchUi.ToggleMenuItem) {
+            (item as WatchUi.ToggleMenuItem).setEnabled(isOn(id as Symbol));
+        } else {
+            item.setSubLabel(subLabelOf(id));
+        }
+        updateItem(item, index);
+    }
+
+    // State of a toggle row, from the same readers as the face.
+    hidden function isOn(id as Symbol) as Boolean {
+        if (id == :seconds) {
+            return true.equals(ridgelineGetProperty("ShowSeconds", true));
+        } else if (id == :secondsPower) {
+            return true.equals(ridgelineGetProperty("SaveSecondsPower", false));
+        } else if (id == :ring) {
+            return true.equals(ridgelineGetProperty("ShowGoalRing", true));
+        } else if (id == :status) {
+            return true.equals(ridgelineGetProperty("ShowStatusIcons", true));
+        } else if (id == :moveBar) {
+            return true.equals(ridgelineGetProperty("ShowMoveBar", true));
+        }
+        return false;
+    }
+
+    // Sub-label of a list row: the name of the value in effect.
+    hidden function subLabelOf(id as Object) as ResourceId or Null {
+        if (id == :accent) {
+            return RidgelineColors.nameOf(ridgelineAccentColor());
+        } else if (id == :dateFormat) {
+            return ridgelineNameOf(RidgelineDateFormat.names(), RidgelineDateFormat.values(),
+                ridgelineDateFormat());
+        } else if (id == :ringSource) {
+            return ridgelineNameOf(RidgelineRingSources.names(), RidgelineRingSources.values(),
+                ridgelineRingSource());
+        }
+        var keys = RidgelineMetrics.COLUMN_KEYS;
+        for (var i = 0; i < keys.size(); i++) {
+            if (keys[i].equals(id)) {
+                return ridgelineNameOf(RidgelineMetrics.names(), RidgelineMetrics.ids(),
+                    ridgelineColumnMetric(i));
+            }
+        }
+        return null;
     }
 }
 
@@ -201,6 +307,17 @@ class RidgelineSettingsDelegate extends WatchUi.Menu2InputDelegate {
             openPicker(item, "AccentColor", Rez.Strings.AccentColorTitle,
                 RidgelineColors.names(), RidgelineColors.values(),
                 ridgelineAccentColor());
+        } else if (id == :dateFormat) {
+            openPicker(item, "DateFormat", Rez.Strings.DateFormatTitle,
+                RidgelineDateFormat.names(), RidgelineDateFormat.values(),
+                ridgelineDateFormat());
+        } else if (id == :reset) {
+            // Cancel and back leave every setting as it is.
+            WatchUi.pushView(
+                new WatchUi.Confirmation(
+                    WatchUi.loadResource(Rez.Strings.ResetDefaultsConfirm) as String),
+                new RidgelineResetDelegate(mMenu),
+                WatchUi.SLIDE_IMMEDIATE);
         } else if (id instanceof Lang.String) {
             // A metric column: the item id is its property key.
             var keys = RidgelineMetrics.COLUMN_KEYS;
@@ -225,8 +342,27 @@ class RidgelineSettingsDelegate extends WatchUi.Menu2InputDelegate {
     }
 }
 
-// A one-of-N list (accent colour, metric for a column), focused on the
-// current value.
+// Yes writes every default and refreshes the menu underneath; No does nothing.
+// The system pops the Confirmation itself after onResponse, so this must not.
+class RidgelineResetDelegate extends WatchUi.ConfirmationDelegate {
+
+    hidden var mMenu as RidgelineSettingsMenu;
+
+    function initialize(menu as RidgelineSettingsMenu) {
+        ConfirmationDelegate.initialize();
+        mMenu = menu;
+    }
+
+    function onResponse(response as WatchUi.Confirm) as Boolean {
+        if (response == WatchUi.CONFIRM_YES) {
+            ridgelineResetSettings();
+            mMenu.refresh();
+        }
+        return true;
+    }
+}
+
+// A one-of-N list focused on the current value.
 class RidgelinePickerMenu extends WatchUi.Menu2 {
 
     function initialize(title as ResourceId, names as Lang.Array<Lang.ResourceId>,

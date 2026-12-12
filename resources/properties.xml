@@ -15,4 +15,7 @@
     <property id="LeftMetric" type="number">0</property>
     <property id="MiddleMetric" type="number">1</property>
     <property id="RightMetric" type="number">2</property>
+    <!-- RidgelineDateFormat.mc: 0 weekday/day/month, 1 month/day, 2 day/month.
+         Append-only; never renumber. -->
+    <property id="DateFormat" type="number">0</property>
 </properties>

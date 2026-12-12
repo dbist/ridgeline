@@ -1,4 +1,5 @@
 import Toybox.Lang;
+import Toybox.Math;
 import Toybox.Test;
 
 (:test)
@@ -32,6 +33,37 @@ function metricOverflowPreservesContentThatFits(logger as Test.Logger) as Lang.B
 // at cy - h*0.05 = 126. The box is then rows 143..172. The pair width of 29
 // is estimated from screenshot.png, not measured. (:test) code is left out of
 // normal builds; see CONTRIBUTING.md, "Running the unit tests".
+
+// AM/PM (issue #89) uses the same chord as the old inline clamp: the
+// label's top edge only, even with the goal ring hidden, and w - 8 once
+// that edge is outside the ring. A span whose bottom is further from the
+// centre is a different limit and must not be substituted.
+(:test)
+function layoutMeridiemRightMatchesTopEdgeClamp(logger as Test.Logger) as Lang.Boolean {
+    var w = 280;
+    var cy = 140;
+    var inner = (w / 2) - 5 - 3 - 3;
+    var tops = [86.41, 140.0, 200.5, 10.0, 269.0] as Array<Float>;
+    for (var i = 0; i < tops.size(); i++) {
+        var top = tops[i];
+        var got = RidgelineLayout.meridiemRight(w, cy, top);
+        var dy = top - cy;
+        var want = (inner > dy.abs())
+            ? (w / 2) + Math.sqrt((inner * inner) - (dy * dy))
+            : w - 8;
+        if (got != want) {
+            logger.error("meridiem chord mismatch at index " + i);
+            return false;
+        }
+    }
+    var above = 100.0;
+    var full = RidgelineLayout.ringRight(w, cy, above, 250.0);
+    var edge = RidgelineLayout.meridiemRight(w, cy, above);
+    var same = RidgelineLayout.ringRight(w, cy, above, above);
+    return full != null && same != null
+        && edge != (full as Lang.Numeric)
+        && edge == (same as Lang.Numeric);
+}
 
 // At the box's bottom edge (y 173, 33px below the centre) the ring's inner
 // chord less margin ends at 140 + sqrt(129^2 - 33^2) = 264.7, well inside the

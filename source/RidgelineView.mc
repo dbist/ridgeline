@@ -64,6 +64,7 @@ class RidgelineView extends WatchUi.WatchFace {
     hidden var mAccent    as Number = 0xFF5500;
     hidden var mShowSecs  as Boolean = true;
     hidden var mSaveSecondsPower as Boolean = false;
+    hidden var mDateFormat as Number = RidgelineDateFormat.DEFAULT;
     hidden var mShowRing  as Boolean = true;
     hidden var mShowStatus as Boolean = true;
     hidden var mRingSource as Number = RidgelineRing.STEPS;
@@ -83,6 +84,7 @@ class RidgelineView extends WatchUi.WatchFace {
     hidden var mHotH   as Number = 0;    // FONT_NUMBER_HOT
     hidden var mTinyH  as Number = 0;    // FONT_TINY
     hidden var mXtinyH as Number = 0;    // FONT_XTINY
+    hidden var mSmallH as Number = 0;    // FONT_SMALL
     hidden var mValueY as Float = 0.0;   // metric value row
     hidden var mLabelY as Float = 0.0;   // metric label row
 
@@ -117,6 +119,7 @@ class RidgelineView extends WatchUi.WatchFace {
         mHotH   = dc.getFontHeight(Graphics.FONT_NUMBER_HOT);
         mTinyH  = dc.getFontHeight(Graphics.FONT_TINY);
         mXtinyH = dc.getFontHeight(Graphics.FONT_XTINY);
+        mSmallH = dc.getFontHeight(Graphics.FONT_SMALL);
 
         // Stack the label under the value using the real font boxes rather
         // than a second magic fraction. FONT_TINY and FONT_XTINY differ per
@@ -132,6 +135,7 @@ class RidgelineView extends WatchUi.WatchFace {
         mAccent   = ridgelineAccentColor();
         mShowSecs = getSetting("ShowSeconds", true) as Boolean;
         mSaveSecondsPower = getSetting("SaveSecondsPower", false) as Boolean;
+        mDateFormat = ridgelineDateFormat();
         mShowRing = getSetting("ShowGoalRing", true) as Boolean;
         mShowStatus = getSetting("ShowStatusIcons", true) as Boolean;
         mShowMoveBar = getSetting("ShowMoveBar", true) as Boolean;
@@ -229,11 +233,8 @@ class RidgelineView extends WatchUi.WatchFace {
     // time font and where the AM/PM label and the seconds go beside it.
     hidden function layoutMinute(dc as Dc, clock as System.ClockTime, is24Hour as Lang.Boolean) as Void {
         var now = Gregorian.info(Time.now(), Time.FORMAT_MEDIUM);
-        mDateText = Lang.format("$1$  $2$ $3$", [
-            (now.day_of_week as String).toUpper(),
-            now.day.format("%02d"),
-            (now.month as String).toUpper()
-        ]);
+        mDateText = RidgelineDateFormat.formatDate(mDateFormat,
+            now.day_of_week as String, now.day, now.month as String);
 
         var hour = clock.hour;
         if (!is24Hour) {
@@ -391,14 +392,9 @@ class RidgelineView extends WatchUi.WatchFace {
 
         // Keep the label inside the goal ring, not just the square screen:
         // at this height the ring is well inside w - 8, and "PM" after 12:59
-        // ran across it. Clamp to the ring's chord at the label's top edge
-        // (the edge furthest from the centre, so the narrowest), measured
-        // from the ring's inner edge (radius w/2 - 5, pen 6) less a margin.
-        var inner = (w / 2) - 5 - 3 - 3;
-        var dy    = (y - (textH / 2)) - mCy;
-        var limit = (inner > dy.abs())
-            ? (w / 2) + Math.sqrt((inner * inner) - (dy * dy))
-            : w - 8;
+        // ran across it. The chord is taken at the label's top edge only,
+        // and still when the ring is hidden (the bezel clips there too).
+        var limit = RidgelineLayout.meridiemRight(w, mCy, y - (textH / 2));
 
         var x = rightX + 6;
         if (x + textW > limit) {
@@ -724,7 +720,7 @@ class RidgelineView extends WatchUi.WatchFace {
 
         if (showDot && (Complications has :COMPLICATION_TYPE_NOTIFICATION_COUNT)) {
             var bounds = RidgelineStatusLayout.holdBounds(mH,
-                dc.getFontHeight(Graphics.FONT_SMALL), x, x + span);
+                mSmallH, x, x + span);
             mHitBoxes.add([bounds[0], bounds[1], bounds[2], bounds[3],
                 Complications.COMPLICATION_TYPE_NOTIFICATION_COUNT]);
         }
