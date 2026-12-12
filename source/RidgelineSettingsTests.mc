@@ -116,26 +116,47 @@ function resetDefaultsAreValidSettings(logger as Test.Logger) as Lang.Boolean {
     return true;
 }
 
-// Writes the simulator's stored settings, leaving them at the defaults.
+// Mutates the stored settings, then puts back what was there before, even when
+// a check fails or throws, and reloads them once.
 (:test)
 function resetWritesEveryDefault(logger as Test.Logger) as Lang.Boolean {
-    Application.Properties.setValue("DateFormat", RidgelineDateFormat.DAY_MONTH);
-    Application.Properties.setValue("SaveSecondsPower", true);
-    Application.Properties.setValue("ShowSeconds", false);
-    Application.Properties.setValue("AccentColor", 0x00AAFF);
-    ridgelineResetSettings();
     var keys = RidgelineDefaults.keys();
     var values = RidgelineDefaults.values();
+    var saved = [] as Lang.Array<Properties.ValueType or Null>;
     for (var i = 0; i < keys.size(); i++) {
-        if (!values[i].equals(Application.Properties.getValue(keys[i]))) {
-            logger.debug("not reset: " + keys[i]);
-            return false;
-        }
+        saved.add(ridgelineReadProperty(keys[i]));
     }
-    var dateFormat = Application.Properties.getValue("DateFormat");
-    return (dateFormat instanceof Lang.Number) &&
-        dateFormat == RidgelineDateFormat.DEFAULT &&
-        ridgelineDateFormat() == RidgelineDateFormat.DEFAULT &&
-        false.equals(Application.Properties.getValue("SaveSecondsPower")) &&
-        ridgelineAccentColor() == 0xFF5500;
+    var ok = false;
+    try {
+        Application.Properties.setValue("DateFormat", RidgelineDateFormat.DAY_MONTH);
+        Application.Properties.setValue("SaveSecondsPower", true);
+        Application.Properties.setValue("ShowSeconds", false);
+        Application.Properties.setValue("AccentColor", 0x00AAFF);
+        ridgelineResetSettings();
+        ok = true;
+        for (var i = 0; i < keys.size(); i++) {
+            if (!values[i].equals(Application.Properties.getValue(keys[i]))) {
+                logger.debug("not reset: " + keys[i]);
+                ok = false;
+            }
+        }
+        var dateFormat = Application.Properties.getValue("DateFormat");
+        ok = ok && (dateFormat instanceof Lang.Number) &&
+            dateFormat == RidgelineDateFormat.DEFAULT &&
+            ridgelineDateFormat() == RidgelineDateFormat.DEFAULT &&
+            false.equals(Application.Properties.getValue("SaveSecondsPower")) &&
+            ridgelineAccentColor() == 0xFF5500;
+    } catch (e) {
+        logger.debug("reset threw");
+        ok = false;
+    } finally {
+        for (var i = 0; i < keys.size(); i++) {
+            var value = saved[i];
+            if (value != null) {
+                Application.Properties.setValue(keys[i], value);
+            }
+        }
+        Application.getApp().onSettingsChanged();
+    }
+    return ok;
 }
