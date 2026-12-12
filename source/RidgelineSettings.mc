@@ -46,17 +46,18 @@ function ridgelineSetProperty(key as String, value as Properties.ValueType) as V
     Application.getApp().onSettingsChanged();
 }
 
-// The one reader for settings, shared by the view and this menu so both
-// always agree on the value in effect (issue #64).
+function ridgelineReadProperty(key as String) as Properties.ValueType or Null {
+    try {
+        return Application.Properties.getValue(key);
+    } catch (e) {
+        return null;
+    }
+}
+
+// The view and menu use the same settings readers (issue #64).
 function ridgelineGetProperty(key as String,
         fallback as Properties.ValueType) as Properties.ValueType {
-    var value = null as Properties.ValueType or Null;
-    try {
-        value = Application.Properties.getValue(key);
-    } catch (e) {
-        value = null;
-    }
-    return ridgelineCoerceSetting(value, fallback);
+    return ridgelineCoerceSetting(ridgelineReadProperty(key), fallback);
 }
 
 // Properties can arrive as the wrong type, and a non-Number accent
@@ -87,6 +88,11 @@ function ridgelineRingSource() as Lang.Number {
     var source = ridgelineGetProperty("RingSource", RidgelineRing.STEPS);
     return RidgelineRing.isValidSource(source)
         ? (source as Lang.Number) : RidgelineRing.STEPS;
+}
+
+function ridgelineDateFormat() as Lang.Number {
+    // A preset is an exact numeric ID. Coercion could turn a fraction into one.
+    return RidgelineDateFormat.orDefault(ridgelineReadProperty("DateFormat"));
 }
 
 // Pure part of ridgelineAccentColor: an accent that is not one of the listed
@@ -141,6 +147,11 @@ class RidgelineSettingsMenu extends WatchUi.Menu2 {
         Menu2.addItem(new WatchUi.ToggleMenuItem(
             Rez.Strings.SaveSecondsPowerTitle, null, :secondsPower,
             true.equals(ridgelineGetProperty("SaveSecondsPower", false)), null));
+
+        Menu2.addItem(new WatchUi.MenuItem(
+            Rez.Strings.DateFormatTitle,
+            ridgelineNameOf(RidgelineDateFormat.names(), RidgelineDateFormat.values(),
+                ridgelineDateFormat()), :dateFormat, null));
 
         Menu2.addItem(new WatchUi.ToggleMenuItem(
             Rez.Strings.ShowGoalRingTitle, null, :ring,
@@ -201,6 +212,10 @@ class RidgelineSettingsDelegate extends WatchUi.Menu2InputDelegate {
             openPicker(item, "AccentColor", Rez.Strings.AccentColorTitle,
                 RidgelineColors.names(), RidgelineColors.values(),
                 ridgelineAccentColor());
+        } else if (id == :dateFormat) {
+            openPicker(item, "DateFormat", Rez.Strings.DateFormatTitle,
+                RidgelineDateFormat.names(), RidgelineDateFormat.values(),
+                ridgelineDateFormat());
         } else if (id instanceof Lang.String) {
             // A metric column: the item id is its property key.
             var keys = RidgelineMetrics.COLUMN_KEYS;
@@ -225,8 +240,7 @@ class RidgelineSettingsDelegate extends WatchUi.Menu2InputDelegate {
     }
 }
 
-// A one-of-N list (accent colour, metric for a column), focused on the
-// current value.
+// A one-of-N list focused on the current value.
 class RidgelinePickerMenu extends WatchUi.Menu2 {
 
     function initialize(title as ResourceId, names as Lang.Array<Lang.ResourceId>,

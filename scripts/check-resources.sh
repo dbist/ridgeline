@@ -71,11 +71,10 @@ comm -23 "$tmp/property_refs" "$tmp/properties" | while read -r name; do
 done > "$tmp/out_props_undefined"
 
 # --- setting keys in source ------------------------------------------------
-# Read by the face: getSetting("X", ...) and ridgelineGetProperty("X", ...),
-# the shared reader, plus the column keys, which are read in a loop from
+# Read by the face through property readers or in a loop from
 # RidgelineMetrics.COLUMN_KEYS.
 {
-    call_keys getSetting ridgelineGetProperty
+    call_keys getSetting ridgelineGetProperty ridgelineReadProperty
     # The whole initializer, from "COLUMN_KEYS =" to its closing "]", so a
     # multi-line array still counts.
     { sed -n '/COLUMN_KEYS *=/,/]/p' source/*.mc | grep -oE '"[A-Za-z0-9_]+"' || true; } | tr -d '"'
@@ -83,7 +82,7 @@ done > "$tmp/out_props_undefined"
 # Any key the source names: the reads above plus the on-watch menu's calls.
 {
     cat "$tmp/read_keys"
-    call_keys ridgelineGetProperty ridgelineSetProperty
+    call_keys ridgelineSetProperty
     { grep -ohE 'openPicker\([A-Za-z]+, *"[A-Za-z0-9_]+"' source/*.mc || true; } |
         sed -E 's/.*"([^"]+)"/\1/'
 } | sort -u > "$tmp/source_keys"
@@ -92,7 +91,7 @@ comm -23 "$tmp/source_keys" "$tmp/properties" | while read -r name; do
     echo "unknown setting key: \"$name\" is used in source/ but has no <property id=\"$name\"> in $PROPERTIES"
 done > "$tmp/out_keys_unknown"
 comm -13 "$tmp/read_keys" "$tmp/properties" | while read -r name; do
-    echo "unread setting: <property id=\"$name\"> in $PROPERTIES is never read by getSetting, ridgelineGetProperty or COLUMN_KEYS"
+    echo "unread setting: <property id=\"$name\"> in $PROPERTIES has no reader in source/"
 done > "$tmp/out_keys_unread"
 
 # --- settings list values --------------------------------------------------
@@ -175,6 +174,7 @@ normalise_settings() {
 list_sources=(
     "AccentColor source/RidgelineSettings.mc RidgelineColors values names"
     "RingSource source/RidgelineSettings.mc RidgelineRingSources values names"
+    "DateFormat source/RidgelineDateFormat.mc RidgelineDateFormat values names"
     "LeftMetric source/RidgelineMetrics.mc RidgelineMetrics ids names"
     "MiddleMetric source/RidgelineMetrics.mc RidgelineMetrics ids names"
     "RightMetric source/RidgelineMetrics.mc RidgelineMetrics ids names"

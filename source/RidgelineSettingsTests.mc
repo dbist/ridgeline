@@ -43,3 +43,31 @@ function accentUnknownColorFallsBack(logger as Test.Logger) as Lang.Boolean {
         ridgelineAccentOrDefault(null) == 0xFF5500 &&
         ridgelineAccentOrDefault("red") == 0xFF5500;
 }
+
+(:test)
+function dateFormatDefaultKeepsLegacyText(logger as Test.Logger) as Lang.Boolean {
+    var preset = RidgelineDateFormat.orDefault(null);
+    return preset == 0 &&
+        RidgelineDateFormat.formatDate(preset, "sat", 12, "dec").equals("SAT  12 DEC") &&
+        RidgelineDateFormat.formatDate(preset, "sat", 5, "dec").equals("SAT  05 DEC");
+}
+
+(:test)
+function dateFormatConcisePresetsKeepLocaleMonth(logger as Test.Logger) as Lang.Boolean {
+    var monthDay = RidgelineDateFormat.orDefault(1);
+    var dayMonth = RidgelineDateFormat.orDefault(2);
+    return RidgelineDateFormat.formatDate(monthDay, "sat", 12, "dec").equals("DEC 12") &&
+        RidgelineDateFormat.formatDate(dayMonth, "sat", 12, "dec").equals("12 DEC") &&
+        RidgelineDateFormat.formatDate(monthDay, "sam.", 5, "dez.").equals("DEZ. 5") &&
+        RidgelineDateFormat.formatDate(dayMonth, "sam.", 5, "dez.").equals("5 DEZ.");
+}
+
+(:test)
+function dateFormatInvalidSettingUsesDefault(logger as Test.Logger) as Lang.Boolean {
+    var preset = RidgelineDateFormat.orDefault(99);
+    return preset == RidgelineDateFormat.DEFAULT &&
+        RidgelineDateFormat.orDefault(-1) == preset &&
+        RidgelineDateFormat.orDefault("1") == preset &&
+        RidgelineDateFormat.orDefault(1.5) == preset &&
+        RidgelineDateFormat.formatDate(preset, "sat", 12, "dec").equals("SAT  12 DEC");
+}

@@ -114,9 +114,8 @@ Patterns the checker needs:
 
 One is a genuine API wart worth knowing: `Gregorian.Info` declares `month` and
 `day_of_week` as `Number or String`, and they are only `String` under
-`FORMAT_MEDIUM`. `layoutMinute` therefore casts them
-(`(now.month as String).toUpper()`); the cast is safe because the date is
-always read with `FORMAT_MEDIUM`.
+`FORMAT_MEDIUM`. `layoutMinute` always reads the date in that format
+and casts both fields to strings before passing them to the date formatter.
 
 ## Install on the watch — no app store needed
 
@@ -168,6 +167,9 @@ press START → *Customize*. Changes apply immediately.
 - Accent colour (orange / red / green / blue / yellow / white)
 - Seconds, shown where they fit (off saves battery)
 - Seconds power saver (off by default)
+- Date format. Choose weekday, day and month (`SAT  12 DEC`, default),
+  month and day (`DEC 12`), or day and month (`12 DEC`). The short
+  month name comes from the watch's locale and is displayed in uppercase.
 - Goal ring on/off
 - Ring tracks: steps (default), floors climbed, intensity minutes for the
   week, or battery. Each fills towards the goal set on the watch, or

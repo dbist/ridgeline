@@ -64,6 +64,7 @@ class RidgelineView extends WatchUi.WatchFace {
     hidden var mAccent    as Number = 0xFF5500;
     hidden var mShowSecs  as Boolean = true;
     hidden var mSaveSecondsPower as Boolean = false;
+    hidden var mDateFormat as Number = RidgelineDateFormat.DEFAULT;
     hidden var mShowRing  as Boolean = true;
     hidden var mShowStatus as Boolean = true;
     hidden var mRingSource as Number = RidgelineRing.STEPS;
@@ -132,6 +133,7 @@ class RidgelineView extends WatchUi.WatchFace {
         mAccent   = ridgelineAccentColor();
         mShowSecs = getSetting("ShowSeconds", true) as Boolean;
         mSaveSecondsPower = getSetting("SaveSecondsPower", false) as Boolean;
+        mDateFormat = ridgelineDateFormat();
         mShowRing = getSetting("ShowGoalRing", true) as Boolean;
         mShowStatus = getSetting("ShowStatusIcons", true) as Boolean;
         mShowMoveBar = getSetting("ShowMoveBar", true) as Boolean;
@@ -229,11 +231,8 @@ class RidgelineView extends WatchUi.WatchFace {
     // time font and where the AM/PM label and the seconds go beside it.
     hidden function layoutMinute(dc as Dc, clock as System.ClockTime, is24Hour as Lang.Boolean) as Void {
         var now = Gregorian.info(Time.now(), Time.FORMAT_MEDIUM);
-        mDateText = Lang.format("$1$  $2$ $3$", [
-            (now.day_of_week as String).toUpper(),
-            now.day.format("%02d"),
-            (now.month as String).toUpper()
-        ]);
+        mDateText = RidgelineDateFormat.formatDate(mDateFormat,
+            now.day_of_week as String, now.day, now.month as String);
 
         var hour = clock.hour;
         if (!is24Hour) {
