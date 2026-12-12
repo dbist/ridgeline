@@ -91,7 +91,7 @@ function ridgelineRingSource() as Lang.Number {
 }
 
 function ridgelineDateFormat() as Lang.Number {
-    // A preset is an exact numeric ID. Coercion could turn a fraction into one.
+    // Validate the stored value at its original precision.
     return RidgelineDateFormat.orDefault(ridgelineReadProperty("DateFormat"));
 }
 

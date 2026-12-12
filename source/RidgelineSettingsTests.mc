@@ -66,8 +66,16 @@ function dateFormatConcisePresetsKeepLocaleMonth(logger as Test.Logger) as Lang.
 function dateFormatInvalidSettingUsesDefault(logger as Test.Logger) as Lang.Boolean {
     var preset = RidgelineDateFormat.orDefault(99);
     return preset == RidgelineDateFormat.DEFAULT &&
+        RidgelineDateFormat.orDefault(null) == preset &&
         RidgelineDateFormat.orDefault(-1) == preset &&
         RidgelineDateFormat.orDefault("1") == preset &&
         RidgelineDateFormat.orDefault(1.5) == preset &&
+        RidgelineDateFormat.orDefault(2.0000000001d) == preset &&
+        RidgelineDateFormat.orDefault(3L) == preset &&
+        RidgelineDateFormat.orDefault(4294967297L) == preset &&
+        RidgelineDateFormat.orDefault(4294967298.0d) == preset &&
+        RidgelineDateFormat.orDefault(1L) == RidgelineDateFormat.MONTH_DAY &&
+        RidgelineDateFormat.orDefault(1.0) == RidgelineDateFormat.MONTH_DAY &&
+        RidgelineDateFormat.orDefault(2.0d) == RidgelineDateFormat.DAY_MONTH &&
         RidgelineDateFormat.formatDate(preset, "sat", 12, "dec").equals("SAT  12 DEC");
 }

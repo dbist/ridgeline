@@ -18,9 +18,16 @@ module RidgelineDateFormat {
     }
 
     function orDefault(value as Object or Null) as Lang.Number {
-        if (value instanceof Lang.Number &&
-            ridgelineNameOf(names(), values(), value) != null) {
-            return value;
+        // Widen the small preset IDs so comparisons keep the stored precision.
+        var presets = values();
+        for (var i = 0; i < presets.size(); i++) {
+            var id = presets[i];
+            if ((value instanceof Lang.Number && value == id) ||
+                (value instanceof Lang.Long && value == id.toLong()) ||
+                (value instanceof Lang.Float && value == id.toFloat()) ||
+                (value instanceof Lang.Double && value == id.toDouble())) {
+                return id;
+            }
         }
         return DEFAULT;
     }
