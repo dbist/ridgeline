@@ -1,3 +1,4 @@
+import Toybox.Application;
 import Toybox.Lang;
 import Toybox.Test;
 
@@ -70,4 +71,71 @@ function dateFormatInvalidSettingUsesDefault(logger as Test.Logger) as Lang.Bool
         RidgelineDateFormat.orDefault("1") == preset &&
         RidgelineDateFormat.orDefault(1.5) == preset &&
         RidgelineDateFormat.formatDate(preset, "sat", 12, "dec").equals("SAT  12 DEC");
+}
+
+// Reset to defaults (issue #100). scripts/check-resources.sh checks the list
+// against properties.xml; these check it against the face's own readers.
+
+(:test)
+function resetDefaultsAreValidSettings(logger as Test.Logger) as Lang.Boolean {
+    var keys = RidgelineDefaults.keys();
+    var values = RidgelineDefaults.values();
+    if (keys.size() != values.size()) {
+        return false;
+    }
+    var columns = RidgelineMetrics.COLUMN_KEYS;
+    for (var i = 0; i < keys.size(); i++) {
+        var key = keys[i];
+        var value = values[i];
+        for (var j = 0; j < i; j++) {
+            if (keys[j].equals(key)) {
+                logger.debug("duplicate " + key);
+                return false;
+            }
+        }
+        var ok = value instanceof Lang.Boolean;
+        if (key.equals("AccentColor")) {
+            ok = value.equals(ridgelineAccentOrDefault(value));
+        } else if (key.equals("RingSource")) {
+            ok = value.equals(RidgelineRing.STEPS);
+        } else if (key.equals("DateFormat")) {
+            ok = (value instanceof Lang.Number) &&
+                value.equals(RidgelineDateFormat.DEFAULT);
+        } else {
+            for (var c = 0; c < columns.size(); c++) {
+                if (columns[c].equals(key)) {
+                    ok = value.equals(RidgelineMetrics.COLUMN_DEFAULTS[c]);
+                }
+            }
+        }
+        if (!ok) {
+            logger.debug("bad default for " + key);
+            return false;
+        }
+    }
+    return true;
+}
+
+// Writes the simulator's stored settings, leaving them at the defaults.
+(:test)
+function resetWritesEveryDefault(logger as Test.Logger) as Lang.Boolean {
+    Application.Properties.setValue("DateFormat", RidgelineDateFormat.DAY_MONTH);
+    Application.Properties.setValue("SaveSecondsPower", true);
+    Application.Properties.setValue("ShowSeconds", false);
+    Application.Properties.setValue("AccentColor", 0x00AAFF);
+    ridgelineResetSettings();
+    var keys = RidgelineDefaults.keys();
+    var values = RidgelineDefaults.values();
+    for (var i = 0; i < keys.size(); i++) {
+        if (!values[i].equals(Application.Properties.getValue(keys[i]))) {
+            logger.debug("not reset: " + keys[i]);
+            return false;
+        }
+    }
+    var dateFormat = Application.Properties.getValue("DateFormat");
+    return (dateFormat instanceof Lang.Number) &&
+        dateFormat == RidgelineDateFormat.DEFAULT &&
+        ridgelineDateFormat() == RidgelineDateFormat.DEFAULT &&
+        false.equals(Application.Properties.getValue("SaveSecondsPower")) &&
+        ridgelineAccentColor() == 0xFF5500;
 }
